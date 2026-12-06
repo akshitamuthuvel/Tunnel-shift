@@ -206,6 +206,18 @@ kbd {
 .challenge-alert.is-warning, .challenge-alert.is-collision { color: #ff6578; text-shadow: 0 0 15px rgba(255, 61, 93, .75); box-shadow: 0 0 20px rgba(255, 61, 93, .17), inset 0 0 18px rgba(255, 61, 93, .08); }
 .challenge-alert.is-success { color: #69ffc0; text-shadow: 0 0 15px rgba(58, 255, 174, .72); box-shadow: 0 0 22px rgba(58, 255, 174, .17), inset 0 0 18px rgba(58, 255, 174, .08); }
 .challenge-alert small { margin-top: 6px; font-size: 8px; letter-spacing: .2em; }
+.combo-alert {
+  position: absolute; z-index: 3; top: 39%; left: 50%; color: #78ffd0;
+  transform: translate(-50%, -50%); font: 900 clamp(22px, 4vw, 38px) var(--font-display);
+  letter-spacing: .12em; text-shadow: 0 0 10px #63ffc7, 0 0 32px rgba(52, 255, 182, .8);
+  white-space: nowrap; pointer-events: none;
+}
+.combo-alert.is-playing { animation: combo-burst .82s cubic-bezier(.16,.8,.3,1) both; }
+@keyframes combo-burst {
+  0% { opacity: 0; transform: translate(-50%, -35%) scale(.55); }
+  42% { opacity: 1; transform: translate(-50%, -55%) scale(1.16); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
 .game-shell.is-hit { animation: impact-shake .36s ease-out; }
 .game-shell.is-hit::after { position: absolute; z-index: 3; inset: 0; content: ""; pointer-events: none; background: rgba(255, 41, 69, .16); animation: impact-flash .42s ease-out forwards; }
 @keyframes alert-pulse { 50% { filter: brightness(1.35); } }

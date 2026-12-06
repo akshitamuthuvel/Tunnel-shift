@@ -55,7 +55,7 @@
 
       <section class="game-hud" id="game-hud" aria-live="polite" hidden>
         <div class="hud-top">
-          <div class="hud-chip" id="score-chip"><span class="hud-label">DISTANCE</span><strong id="score-value">0000</strong><small>m</small></div>
+          <div class="hud-chip" id="score-chip"><span class="hud-label">SCORE</span><strong id="score-value">0000</strong><small>PTS</small></div>
           <div class="hud-center"><span class="live-dot"></span><span id="hud-status">TWO-LANE FLIGHT TUTORIAL</span></div>
           <div class="hud-chip lives-chip" id="lives-chip"><span class="hud-label">LIVES</span><strong id="life-count">3</strong></div>
           <button class="hud-exit" id="exit-game" type="button" aria-label="Return to title">ESC <span>EXIT</span></button>
@@ -64,6 +64,7 @@
           <span id="challenge-alert-text">OBSTACLE AHEAD!</span>
           <small id="challenge-reward" hidden>+10 POINTS</small>
         </div>
+        <div class="combo-alert" id="combo-alert" aria-live="polite" hidden>3X COMBO!</div>
         <div class="orientation-panel" id="orientation-panel" aria-live="polite">
           <span class="orientation-label"><i></i> SAFE FLIGHT // NO OBSTACLES</span>
           <p>Welcome, Pilot! Your journey begins now.</p>
@@ -106,7 +107,7 @@
         <div class="game-over-card">
           <div class="modal-kicker">SIGNAL LOST // RUN COMPLETE</div>
           <h2>RUN <span>ENDED</span></h2>
-          <p>Distance travelled <strong id="final-score">0 m</strong></p>
+          <p>Final score <strong id="final-score">0 pts</strong></p>
           <button class="start-button compact" id="retry-button" type="button"><span>RUN IT BACK</span><span class="button-arrow">↗</span></button>
           <button class="text-button" id="return-title" type="button">RETURN TO TITLE</button>
         </div>
