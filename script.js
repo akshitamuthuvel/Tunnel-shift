@@ -40,6 +40,11 @@
   const challengeAlertText = document.getElementById("challenge-alert-text");
   const challengeReward = document.getElementById("challenge-reward");
   const comboAlert = document.getElementById("combo-alert");
+  const sequenceAlert = document.getElementById("sequence-alert");
+  const targetTracker = document.getElementById("target-tracker");
+  const targetSequenceValue = document.getElementById("target-sequence-value");
+  const targetSafeRoute = document.getElementById("target-safe-route");
+  const targetLaneIndicators = Array.from(document.querySelectorAll(".target-lane-indicator"));
   const laneMarkers = Array.from(document.querySelectorAll(".lane-tag"));
   const orientationPanel = document.getElementById("orientation-panel");
   const tutorialLanes = document.getElementById("tutorial-lanes");
@@ -103,8 +108,11 @@
   let currentPhase = 1;
   let consecutiveAvoidances = 0;
   let comboToastRemaining = 0;
+  let sequenceToastRemaining = 0;
   let speedAnimationTimer = 0;
   let obstacles = [];
+  let targetSequences = new Map();
+  let targetTrackerKey = "";
   let soundEnabled = false;
   let audioContext = null;
   let mutedMusic = false;
@@ -834,6 +842,11 @@
     if (state === "entering" || state === "tutorial" || state === "playing") return;
     state = "entering";
     activeLevel = 1;
+    targetSequences.clear();
+    targetTracker.hidden = true;
+    sequenceAlert.hidden = true;
+    sequenceToastRemaining = 0;
+    targetTrackerKey = "";
     shell.classList.remove("is-level-two");
     level2IntroLayer.hidden = true;
     advancedModeLabel.hidden = true;
@@ -997,12 +1010,20 @@
     // Alternating one-lane hazards and the minimum gap preserve a switch window between impacts.
     const hazardLane = nextObstacleLane;
     const pattern = activeLevel === 2 ? levelTwoObstaclePattern : obstaclePattern;
-    obstacles.push({
+    const obstacle = {
       lane: hazardLane,
       safeLane: 1 - hazardLane,
       kind: pattern[obstaclePatternIndex % pattern.length],
       progress: 0
-    });
+    };
+    if (activeLevel === 2) {
+      obstacle.sequenceId = Math.floor(obstaclePatternIndex / 2);
+      obstacle.sequenceStep = obstaclePatternIndex % 2 + 1;
+      if (obstacle.sequenceStep === 1) {
+        targetSequences.set(obstacle.sequenceId, { remaining: 2, avoided: 0, failed: false });
+      }
+    }
+    obstacles.push(obstacle);
     nextObstacleLane = 1 - nextObstacleLane;
     obstaclePatternIndex += 1;
     const spacingByLevel = activeLevel === 2 ? levelTwoSpacing : phaseSpacing;
@@ -1010,15 +1031,74 @@
     nextSpawnDelay = random(spacing.min, spacing.max);
   }
 
-  function rewardAvoidance() {
+  function updateTargetTracker() {
+    if (activeLevel !== 2 || state !== "playing") {
+      targetTracker.hidden = true;
+      targetTrackerKey = "";
+      return;
+    }
+    targetTracker.hidden = false;
+
+    const currentTarget = obstacles.reduce((closest, obstacle) => {
+      if (obstacle.sequenceId === undefined) return closest;
+      return !closest || obstacle.progress > closest.progress ? obstacle : closest;
+    }, null);
+    const sequenceStep = currentTarget ? currentTarget.sequenceStep : obstaclePatternIndex % 2 + 1;
+    const sequenceId = currentTarget ? currentTarget.sequenceId : Math.floor(obstaclePatternIndex / 2);
+    const firstTargetLane = currentTarget
+      ? sequenceStep === 1 ? currentTarget.lane : 1 - currentTarget.lane
+      : sequenceStep === 1 ? nextObstacleLane : 1 - nextObstacleLane;
+    const trackerKey = `${sequenceId}:${sequenceStep}:${firstTargetLane}`;
+    if (trackerKey === targetTrackerKey) return;
+    targetTrackerKey = trackerKey;
+
+    targetSequenceValue.textContent = `SEQ ${String(sequenceId + 1).padStart(2, "0")} · STEP ${sequenceStep}/2`;
+    targetSafeRoute.textContent = `LANE ${2 - firstTargetLane} → LANE ${firstTargetLane + 1}`;
+    for (const indicator of targetLaneIndicators) {
+      const laneIndex = Number(indicator.dataset.lane);
+      for (const stepIndicator of indicator.querySelectorAll(".target-step")) {
+        const step = Number(stepIndicator.dataset.targetStep);
+        const targetLane = step === 1 ? firstTargetLane : 1 - firstTargetLane;
+        const isTarget = laneIndex === targetLane;
+        stepIndicator.classList.toggle("is-target", isTarget);
+        stepIndicator.classList.toggle("is-safe-route", !isTarget);
+        stepIndicator.classList.toggle("is-current", step === sequenceStep);
+        stepIndicator.querySelector("strong").textContent = isTarget ? `TARGET ${step}` : "SAFE";
+      }
+    }
+  }
+
+  function recordTargetSequenceOutcome(obstacle, avoided) {
+    if (activeLevel !== 2 || obstacle.sequenceId === undefined) return 0;
+    const sequence = targetSequences.get(obstacle.sequenceId);
+    if (!sequence) return 0;
+    sequence.remaining -= 1;
+    if (avoided) sequence.avoided += 1;
+    else sequence.failed = true;
+    if (sequence.remaining > 0) return 0;
+    targetSequences.delete(obstacle.sequenceId);
+    return !sequence.failed && sequence.avoided === 2 ? 25 : 0;
+  }
+
+  function showTargetSequenceComplete() {
+    sequenceAlert.hidden = false;
+    sequenceAlert.classList.remove("is-playing");
+    void sequenceAlert.offsetWidth;
+    sequenceAlert.classList.add("is-playing");
+    sequenceToastRemaining = 1600;
+  }
+
+  function rewardAvoidance(obstacle) {
     obstaclesAvoided += 1;
     consecutiveAvoidances += 1;
     const comboBonus = consecutiveAvoidances >= 3 && consecutiveAvoidances % 3 === 0
       ? consecutiveAvoidances / 3 * 5 : 0;
-    score += 10 + comboBonus;
+    const sequenceBonus = recordTargetSequenceOutcome(obstacle, true);
+    score += 10 + comboBonus + sequenceBonus;
     scoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
     updateLevelProgress();
     updatePhaseDisplay();
+    if (sequenceBonus > 0) showTargetSequenceComplete();
     if (consecutiveAvoidances >= 3 && consecutiveAvoidances % 3 === 0) {
       comboAlert.textContent = `${consecutiveAvoidances}X COMBO! +${comboBonus} PTS`;
       comboAlert.hidden = false;
@@ -1055,6 +1135,8 @@
     obstacles = [];
     challengeAlert.hidden = true;
     comboAlert.hidden = true;
+    sequenceAlert.hidden = true;
+    targetTracker.hidden = true;
     document.getElementById("game-over-kicker").textContent = "SIGNAL LOST // RUN COMPLETE";
     document.getElementById("game-over-title").textContent = "RUN";
     document.getElementById("game-over-emphasis").textContent = "ENDED";
@@ -1112,6 +1194,11 @@
   function beginLevelTwo() {
     if (!levelTwoUnlocked) return;
     activeLevel = 2;
+    targetSequences.clear();
+    targetTracker.hidden = true;
+    sequenceAlert.hidden = true;
+    sequenceToastRemaining = 0;
+    targetTrackerKey = "";
     state = "level2Intro";
     window.scrollTo(0, 0);
     intro.hidden = true;
@@ -1182,7 +1269,9 @@
     nextObstacleLane = 0;
     obstaclePatternIndex = 0;
     obstacles = [];
+    targetSequences.clear();
     spawnObstacle();
+    updateTargetTracker();
     lastTime = performance.now();
   }
 
@@ -1216,6 +1305,11 @@
     level2IntroRemaining = 0;
     playerEntranceProgress = 1;
     obstacles = [];
+    targetSequences.clear();
+    targetTracker.hidden = true;
+    sequenceAlert.hidden = true;
+    sequenceToastRemaining = 0;
+    targetTrackerKey = "";
     score = 0;
     scorePanel.hidden = true;
     speedIndicator.hidden = true;
@@ -1246,6 +1340,7 @@
           <li><span class="instruction-key">← →</span><span>Shift between the two tunnel lanes.</span></li>
           <li><span class="instruction-key">A / D</span><span>Use the left and right keys as an alternative.</span></li>
           <li><span class="instruction-key">PLAN</span><span>Red/orange markers flag hazards; cyan SAFE marks the open lane.</span></li>
+          <li><span class="instruction-key">TARGETS</span><span>In Level 2, follow both target markers and use the safe route to clear each two-step sequence for +25 points.</span></li>
           <li><span class="instruction-key">DODGE</span><span>Switch before the obstacle reaches the player.</span></li>
           <li><span class="instruction-key">SURVIVE</span><span>The tunnel gets faster the farther you travel.</span></li>
         </ul>`;
@@ -1314,6 +1409,14 @@
       }
     }
 
+    if (sequenceToastRemaining > 0) {
+      sequenceToastRemaining -= dt;
+      if (sequenceToastRemaining <= 0) {
+        sequenceAlert.hidden = true;
+        sequenceAlert.classList.remove("is-playing");
+      }
+    }
+
     if (collisionAlertRemaining > 0) {
       collisionAlertRemaining -= dt;
       if (collisionAlertRemaining <= 0) challengeAlert.hidden = true;
@@ -1345,10 +1448,11 @@
       obstacle.progress += dt * speed * 2.15;
       if (boundsOverlap(getObstacleBounds(obstacle, centerX, centerY, minSide), playerBounds)) {
         collided = true;
+        recordTargetSequenceOutcome(obstacle, false);
         continue;
       }
       if (obstacle.progress > 1.12) {
-        rewardAvoidance();
+        rewardAvoidance(obstacle);
         if (state !== "playing") break;
       } else {
         remainingObstacles.push(obstacle);
@@ -1367,6 +1471,7 @@
     elapsed += dt;
     updateGame(dt);
     updateLaneTransition(dt);
+    updateTargetTracker();
     drawBackground(now, dt);
     requestAnimationFrame(frame);
   }

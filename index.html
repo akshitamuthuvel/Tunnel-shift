@@ -67,6 +67,26 @@
         </div>
         <aside class="score-panel" id="score-panel" aria-label="Run stats" hidden>
           <div class="final-challenge-banner" id="challenge-banner">FINAL LEVEL 1 CHALLENGE!</div>
+          <section class="target-tracker" id="target-tracker" aria-label="Upcoming target sequence" hidden>
+            <div class="target-tracker-heading">
+              <span>TARGET SEQUENCE</span>
+              <strong id="target-sequence-value">SEQ 01 · STEP 1/2</strong>
+            </div>
+            <div class="target-lane-heading" aria-hidden="true">
+              <span></span><span>STEP 1</span><span>STEP 2</span>
+            </div>
+            <div class="target-lane-indicator" data-lane="0">
+              <span class="target-lane-name">LANE 1</span>
+              <span class="target-step" data-target-step="1"><i></i><strong>TARGET</strong></span>
+              <span class="target-step" data-target-step="2"><i></i><strong>SAFE</strong></span>
+            </div>
+            <div class="target-lane-indicator" data-lane="1">
+              <span class="target-lane-name">LANE 2</span>
+              <span class="target-step" data-target-step="1"><i></i><strong>SAFE</strong></span>
+              <span class="target-step" data-target-step="2"><i></i><strong>TARGET</strong></span>
+            </div>
+            <div class="target-safe-route">SAFE ROUTE <strong id="target-safe-route">LANE 2 → LANE 1</strong></div>
+          </section>
           <div class="score-metric" id="score-chip"><span class="hud-label">SCORE</span><strong id="score-value">0000</strong><small>PTS</small></div>
           <div class="score-metric previous-score-metric" id="previous-score-metric" hidden><span class="hud-label">LEVEL 1 SCORE</span><strong id="previous-score-value">0000</strong><small>PREVIOUS</small></div>
           <div class="score-metric lives-chip" id="lives-chip"><span class="hud-label">LIVES</span><strong id="life-count">3</strong></div>
@@ -90,6 +110,9 @@
           <small id="challenge-reward" hidden>+10 POINTS</small>
         </div>
         <div class="combo-alert" id="combo-alert" aria-live="polite" hidden>3X COMBO!</div>
+        <div class="sequence-alert" id="sequence-alert" role="status" aria-live="polite" hidden>
+          <span>TARGET SEQUENCE COMPLETE!</span><strong>+25 BONUS</strong>
+        </div>
         <div class="orientation-panel" id="orientation-panel" aria-live="polite">
           <span class="orientation-label"><i></i> SAFE FLIGHT // NO OBSTACLES</span>
           <p>Welcome, Pilot! Your journey begins now.</p>
