@@ -9,12 +9,19 @@
   const hud = document.getElementById("game-hud");
   const scoreChip = document.getElementById("score-chip");
   const scoreValue = document.getElementById("score-value");
+  const livesChip = document.getElementById("lives-chip");
+  const lifeCount = document.getElementById("life-count");
   const hudStatus = document.getElementById("hud-status");
+  const challengeAlert = document.getElementById("challenge-alert");
+  const challengeAlertText = document.getElementById("challenge-alert-text");
+  const challengeReward = document.getElementById("challenge-reward");
   const laneMarkers = Array.from(document.querySelectorAll(".lane-tag"));
   const orientationPanel = document.getElementById("orientation-panel");
   const tutorialLanes = document.getElementById("tutorial-lanes");
   const tutorialContinue = document.getElementById("tutorial-continue");
   const tutorialArrowGlyph = document.getElementById("tutorial-arrow-glyph");
+  const tutorialStep = document.getElementById("tutorial-step");
+  const tutorialFeedback = document.getElementById("tutorial-feedback");
   const laneStates = Array.from(document.querySelectorAll(".lane-state"));
   const velocityReadout = document.getElementById("velocity-readout");
   const modalLayer = document.getElementById("modal-layer");
@@ -23,6 +30,7 @@
   const gameOverLayer = document.getElementById("game-over-layer");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const random = (min, max) => min + Math.random() * (max - min);
+  const firstObstacleSpeed = .000085;
 
   let width = 0;
   let height = 0;
@@ -31,10 +39,15 @@
   let elapsed = 0;
   let state = "intro";
   let lane = 0;
+  let visualLane = 0;
+  let laneTransition = null;
   let laneTwoExplored = false;
+  let laneOneReturned = false;
   let score = 0;
+  let lives = 3;
   let speed = 0.00026;
   let spawnClock = 0;
+  let challengeResultRemaining = 0;
   let obstacles = [];
   let soundEnabled = false;
   let audioContext = null;
@@ -125,7 +138,10 @@
     const maxH = Math.min(height * .85, minSide * 1.02);
     const aspect = maxW / maxH;
     const count = 15;
-    const phase = (elapsed * (state === "playing" ? speed : state === "tutorial" ? .000035 : .00017)) % 1;
+    const tunnelSpeed = state === "playing" ? speed
+      : state === "challenge" || state === "result" ? firstObstacleSpeed
+      : state === "tutorial" ? .000035 : .00017;
+    const phase = (elapsed * tunnelSpeed) % 1;
     for (let i = count - 1; i >= 0; i--) {
       const z = ((i / count + phase) % 1);
       const depth = .035 + z * .965;
@@ -150,10 +166,10 @@
     }
     ctx.shadowBlur = 0;
 
-    const streakCount = state === "playing" ? 22 : state === "tutorial" ? 3 : 13;
+    const streakCount = state === "playing" ? 22 : state === "challenge" ? 8 : state === "tutorial" ? 3 : 13;
     for (let i = 0; i < streakCount; i++) {
       const angle = (i / streakCount) * Math.PI * 2;
-      const speedFactor = state === "playing" ? 1.7 : state === "tutorial" ? .12 : .75;
+      const speedFactor = state === "playing" ? 1.7 : state === "challenge" ? .45 : state === "tutorial" ? .12 : .75;
       const progress = ((elapsed * speedFactor * .00042 + i * .137) % 1);
       const start = minSide * (.12 + progress * .07);
       const end = start + 10 + progress * (state === "playing" ? 140 : 75);
@@ -172,9 +188,9 @@
       ctx.stroke();
     }
 
-    if (state === "tutorial" || state === "playing") {
+    if (state === "tutorial" || state === "challenge" || state === "playing") {
       drawLaneGuides(centerX, centerY, minSide);
-      if (state === "playing") drawObstacles(centerX, centerY, minSide);
+      if (state === "challenge" || state === "playing") drawObstacles(centerX, centerY, minSide);
       drawPlayer(centerX, minSide);
     }
     ctx.globalAlpha = 1;
@@ -182,7 +198,7 @@
 
   function laneX(index, y, centerX) {
     const totalLaneWidth = Math.min(width * .64, 680) * (y / height);
-    return centerX + (index === 0 ? -.25 : .25) * totalLaneWidth;
+    return centerX + (index - .5) * .5 * totalLaneWidth;
   }
 
   function drawLaneGuides(centerX, centerY, minSide) {
@@ -224,13 +240,71 @@
     ctx.restore();
   }
 
-  function drawObstacles(centerX, centerY, minSide) {
+  function getObstacleBounds(obstacle, centerX, centerY, minSide) {
     const playerY = height * .79;
+    const y = centerY + (playerY - centerY) * obstacle.progress;
+    const x = laneX(obstacle.lane, y, centerX);
+    const scale = Math.min(1, minSide / 650);
+    if (obstacle.kind === "first") {
+      const laneSpan = Math.min(width * .64, 680) * (y / height) * .5;
+      const obstacleWidth = Math.max(12, laneSpan * .76);
+      const obstacleHeight = (12 + obstacle.progress * 22) * scale;
+      return {
+        x, y, width: obstacleWidth, height: obstacleHeight,
+        left: x - obstacleWidth / 2, right: x + obstacleWidth / 2,
+        top: y - obstacleHeight / 2, bottom: y + obstacleHeight / 2
+      };
+    }
+
+    const size = (9 + obstacle.progress * 33) * scale * Math.SQRT2;
+    return {
+      x, y, width: size, height: size,
+      left: x - size / 2, right: x + size / 2,
+      top: y - size / 2, bottom: y + size / 2
+    };
+  }
+
+  function getPlayerBounds(centerX, minSide) {
+    const playerY = height * .79;
+    const shipSize = 21 * Math.min(1, minSide / 650);
+    const x = laneX(visualLane, playerY, centerX);
+    return {
+      left: x - shipSize * .78, right: x + shipSize * .78,
+      top: playerY - shipSize * 1.3, bottom: playerY + shipSize * .75
+    };
+  }
+
+  function boundsOverlap(first, second) {
+    return first.left < second.right && first.right > second.left
+      && first.top < second.bottom && first.bottom > second.top;
+  }
+
+  function drawObstacles(centerX, centerY, minSide) {
     const playerScale = Math.min(1, minSide / 650);
     for (const obstacle of obstacles) {
+      if (obstacle.kind === "first") {
+        const bounds = getObstacleBounds(obstacle, centerX, centerY, minSide);
+        ctx.save();
+        roundedRectPath(bounds.left, bounds.top, bounds.width, bounds.height, Math.max(2, bounds.height * .18));
+        ctx.fillStyle = "rgba(255, 42, 69, .78)";
+        ctx.strokeStyle = "#ff7787";
+        ctx.lineWidth = 1.5;
+        ctx.shadowColor = "#ff304f";
+        ctx.shadowBlur = 12 + obstacle.progress * 12;
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255, 216, 223, .72)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(bounds.left + bounds.width * .15, bounds.y);
+        ctx.lineTo(bounds.right - bounds.width * .15, bounds.y);
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
       const perspective = obstacle.progress;
-      const y = centerY + (playerY - centerY) * perspective;
-      const x = laneX(obstacle.lane, y, centerX);
+      const { x, y } = getObstacleBounds(obstacle, centerX, centerY, minSide);
       const size = (9 + perspective * 33) * playerScale;
       ctx.save();
       ctx.translate(x, y);
@@ -249,7 +323,7 @@
   function drawPlayer(centerX, minSide) {
     const playerY = height * .79;
     const playerScale = Math.min(1, minSide / 650);
-    const x = laneX(lane, playerY, centerX);
+    const x = laneX(visualLane, playerY, centerX);
     const shipSize = 21 * playerScale;
     const trailLength = (31 + Math.sin(elapsed * .012) * 5) * playerScale;
     ctx.save();
@@ -288,6 +362,19 @@
     ctx.ellipse(0, shipSize * .53, shipSize * .13, shipSize * .24, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    if (laneTransition) {
+      const progress = Math.min(laneTransition.elapsed / laneTransition.duration, 1);
+      ctx.save();
+      ctx.globalAlpha = 1 - progress;
+      ctx.fillStyle = laneTransition.to === 1 ? "#c396ff" : "#66faff";
+      ctx.shadowColor = ctx.fillStyle;
+      ctx.shadowBlur = 14;
+      ctx.textAlign = "center";
+      ctx.font = `700 ${Math.max(18, shipSize * 1.15)}px Rajdhani, sans-serif`;
+      ctx.fillText(laneTransition.to > laneTransition.from ? "→" : "←", x, playerY - shipSize * 1.6 - progress * 15);
+      ctx.restore();
+    }
   }
 
   function setLane(nextLane) {
@@ -304,11 +391,45 @@
       status.querySelector("span").textContent = occupied ? "OCCUPIED" : "OPEN SPACE";
     });
     tutorialArrowGlyph.textContent = lane === 0 ? "→" : "←";
-    if (state === "tutorial" && lane === 1) {
+    playTone(440 + lane * 90, .055, "sine", .035);
+  }
+
+  function requestLaneChange(direction) {
+    if ((state !== "tutorial" && state !== "challenge" && state !== "playing") || laneTransition) return;
+    const destination = Math.max(0, Math.min(1, lane + direction));
+    if (destination === lane) return;
+
+    const origin = lane;
+    setLane(destination);
+    laneTransition = { from: origin, to: destination, elapsed: 0, duration: 230 };
+  }
+
+  function updateLaneTransition(dt) {
+    if (!laneTransition) return;
+    laneTransition.elapsed += dt;
+    const progress = Math.min(laneTransition.elapsed / laneTransition.duration, 1);
+    const eased = progress < .5
+      ? 4 * progress * progress * progress
+      : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+    visualLane = laneTransition.from + (laneTransition.to - laneTransition.from) * eased;
+    if (progress < 1) return;
+
+    visualLane = laneTransition.to;
+    const completed = laneTransition;
+    laneTransition = null;
+    if (state !== "tutorial") return;
+
+    if (completed.from === 0 && completed.to === 1 && !laneTwoExplored) {
       laneTwoExplored = true;
+      tutorialStep.textContent = "PRESS LEFT ARROW TO SWITCH BACK TO LANE 1.";
+      tutorialFeedback.innerHTML = "<span>GREAT MOVE!</span><span>TRY SWITCHING BACK!</span>";
+      tutorialFeedback.hidden = false;
+    } else if (completed.from === 1 && completed.to === 0 && laneTwoExplored && !laneOneReturned) {
+      laneOneReturned = true;
+      tutorialStep.textContent = "BOTH LANES EXPLORED — NICE WORK!";
+      tutorialFeedback.innerHTML = "<span>LANE SWITCHING MASTERED!</span>";
       tutorialContinue.hidden = false;
     }
-    playTone(440 + lane * 90, .055, "sine", .035);
   }
 
   function beginGame() {
@@ -323,8 +444,11 @@
       state = "tutorial";
       score = 0;
       lane = 0;
+      visualLane = 0;
+      laneTransition = null;
       spawnClock = 0;
       laneTwoExplored = false;
+      laneOneReturned = false;
       obstacles = [];
       speed = difficulty === "relaxed" ? .0002 : difficulty === "expert" ? .00034 : .00026;
       shell.classList.remove("is-entering");
@@ -334,31 +458,81 @@
       gameOverLayer.hidden = true;
       scoreValue.textContent = "0000";
       scoreChip.hidden = true;
+      livesChip.hidden = true;
+      challengeAlert.hidden = true;
+      shell.classList.remove("is-hit");
       hudStatus.textContent = "TWO-LANE FLIGHT TUTORIAL";
       orientationPanel.hidden = false;
       tutorialLanes.hidden = false;
       tutorialContinue.hidden = true;
+      tutorialStep.textContent = "PRESS RIGHT ARROW TO SWITCH TO LANE 2.";
+      tutorialFeedback.textContent = "";
+      tutorialFeedback.hidden = true;
       setLane(0);
       lastTime = performance.now();
     }, reducedMotion ? 20 : 850);
   }
 
   function beginRun() {
-    if (state !== "tutorial" || !laneTwoExplored) return;
-    state = "playing";
+    if (state !== "tutorial" || !laneOneReturned || laneTransition) return;
+    state = "challenge";
     orientationPanel.hidden = true;
     tutorialLanes.hidden = true;
     scoreChip.hidden = false;
-    hudStatus.textContent = "TUNNEL RUN IN PROGRESS";
+    livesChip.hidden = false;
+    hudStatus.textContent = "FIRST OBSTACLE // LANE 1";
     score = 0;
+    lives = 3;
     scoreValue.textContent = "0000";
+    lifeCount.textContent = String(lives);
     spawnClock = 0;
+    speed = firstObstacleSpeed;
+    obstacles = [{ lane: 0, progress: 0, kind: "first" }];
+    challengeAlertText.textContent = "OBSTACLE AHEAD!";
+    challengeAlert.className = "challenge-alert is-warning";
+    challengeReward.hidden = true;
+    challengeAlert.hidden = false;
+  }
+
+  function resolveFirstObstacle(avoided) {
+    if (state !== "challenge") return;
     obstacles = [];
+    if (avoided) {
+      score += 10;
+      scoreValue.textContent = String(score).padStart(4, "0");
+      challengeAlertText.textContent = "OBSTACLE AVOIDED!";
+      challengeAlert.className = "challenge-alert is-success";
+      challengeReward.hidden = false;
+      playTone(740, .18, "sine", .06);
+    } else {
+      registerCollision();
+      return;
+    }
+    challengeResultRemaining = 1300;
+    state = "result";
+  }
+
+  function registerCollision() {
+    lives = Math.max(0, lives - 1);
+    lifeCount.textContent = String(lives);
+    challengeAlertText.textContent = "COLLISION!";
+    challengeAlert.className = "challenge-alert is-collision";
+    challengeReward.hidden = true;
+    challengeAlert.hidden = false;
+    shell.classList.remove("is-hit");
+    void shell.offsetWidth;
+    shell.classList.add("is-hit");
+    window.setTimeout(() => shell.classList.remove("is-hit"), 450);
+    challengeResultRemaining = 1300;
+    state = "result";
+    obstacles = [];
+    playTone(100, .45, "triangle", .08);
   }
 
   function finishGame() {
     if (state !== "playing") return;
     state = "over";
+    challengeAlert.hidden = true;
     document.getElementById("final-score").textContent = `${Math.floor(score)} m`;
     gameOverLayer.hidden = false;
     playTone(100, .45, "triangle", .08);
@@ -368,6 +542,8 @@
     state = "intro";
     obstacles = [];
     score = 0;
+    challengeAlert.hidden = true;
+    shell.classList.remove("is-hit");
     shell.classList.remove("is-entering", "is-playing");
     intro.hidden = false;
     hud.hidden = true;
@@ -443,6 +619,38 @@
   }
 
   function updateGame(dt) {
+    if (state === "challenge") {
+      speed = firstObstacleSpeed;
+      const obstacle = obstacles[0];
+      if (!obstacle) return;
+      obstacle.progress += dt * speed * 2.15;
+      const centerX = width * .5;
+      const centerY = height * .48;
+      const minSide = Math.min(width, height);
+      if (boundsOverlap(getObstacleBounds(obstacle, centerX, centerY, minSide), getPlayerBounds(centerX, minSide))) {
+        resolveFirstObstacle(false);
+      } else if (obstacle.progress > 1.12) {
+        resolveFirstObstacle(visualLane >= .5);
+      }
+      return;
+    }
+
+    if (state === "result") {
+      challengeResultRemaining -= dt;
+      if (challengeResultRemaining <= 0) {
+        if (lives === 0) {
+          state = "playing";
+          finishGame();
+          return;
+        }
+        state = "playing";
+        hudStatus.textContent = "TUNNEL RUN IN PROGRESS";
+        challengeAlert.hidden = true;
+        spawnClock = 0;
+      }
+      return;
+    }
+
     if (state !== "playing") return;
     const intensity = difficulty === "relaxed" ? .0002 : difficulty === "expert" ? .00035 : .00026;
     speed = Math.min(intensity + score * .000000012, intensity * 2.2);
@@ -454,10 +662,14 @@
       spawnClock = 0;
       obstacles.push({ lane: Math.floor(random(0, 2)), progress: 0 });
     }
+    const centerX = width * .5;
+    const centerY = height * .48;
+    const minSide = Math.min(width, height);
+    const playerBounds = getPlayerBounds(centerX, minSide);
     for (const obstacle of obstacles) {
       obstacle.progress += dt * speed * 2.15;
-      if (obstacle.progress > .91 && obstacle.progress < 1.03 && obstacle.lane === lane) {
-        finishGame();
+      if (boundsOverlap(getObstacleBounds(obstacle, centerX, centerY, minSide), playerBounds)) {
+        registerCollision();
         return;
       }
     }
@@ -469,6 +681,7 @@
     lastTime = now;
     elapsed += dt;
     updateGame(dt);
+    updateLaneTransition(dt);
     drawBackground(now, dt);
     requestAnimationFrame(frame);
   }
@@ -492,13 +705,13 @@
       else if (state === "over") returnToTitle();
       return;
     }
-    if (state !== "playing" && state !== "tutorial") return;
+    if (state !== "playing" && state !== "tutorial" && state !== "challenge") return;
     if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
       event.preventDefault();
-      setLane(lane - 1);
+      requestLaneChange(-1);
     } else if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") {
       event.preventDefault();
-      setLane(lane + 1);
+      requestLaneChange(1);
     }
   });
   window.addEventListener("resize", resize);

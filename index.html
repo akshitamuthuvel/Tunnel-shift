@@ -57,13 +57,20 @@
         <div class="hud-top">
           <div class="hud-chip" id="score-chip"><span class="hud-label">DISTANCE</span><strong id="score-value">0000</strong><small>m</small></div>
           <div class="hud-center"><span class="live-dot"></span><span id="hud-status">TWO-LANE FLIGHT TUTORIAL</span></div>
+          <div class="hud-chip lives-chip" id="lives-chip"><span class="hud-label">LIVES</span><strong id="life-count">3</strong></div>
           <button class="hud-exit" id="exit-game" type="button" aria-label="Return to title">ESC <span>EXIT</span></button>
+        </div>
+        <div class="challenge-alert" id="challenge-alert" role="status" aria-live="polite" hidden>
+          <span id="challenge-alert-text">OBSTACLE AHEAD!</span>
+          <small id="challenge-reward" hidden>+10 POINTS</small>
         </div>
         <div class="orientation-panel" id="orientation-panel" aria-live="polite">
           <span class="orientation-label"><i></i> SAFE FLIGHT // NO OBSTACLES</span>
           <p>Welcome, Pilot! Your journey begins now.</p>
           <p class="tutorial-message">There are two lanes. Choose the safe lane to survive.</p>
-          <span class="orientation-help">USE ← → OR A / D TO CHANGE LANES</span>
+          <strong class="tutorial-step" id="tutorial-step">PRESS RIGHT ARROW TO SWITCH TO LANE 2.</strong>
+          <p class="tutorial-feedback" id="tutorial-feedback" hidden></p>
+          <span class="orientation-help">ARROW KEYS OR A / D TO CHANGE LANES</span>
           <button class="tutorial-continue" id="tutorial-continue" type="button" hidden>CONTINUE RUN <span>↗</span></button>
         </div>
         <div class="tutorial-lanes" id="tutorial-lanes" data-current-lane="0" aria-label="Two-lane tunnel layout">
