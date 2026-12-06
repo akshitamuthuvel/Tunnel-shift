@@ -64,8 +64,8 @@
   const random = (min, max) => min + Math.random() * (max - min);
   const obstaclePattern = ["block", "cube", "barrier", "barrier-pair", "cube", "barrier", "block", "barrier-pair"];
   const levelTwoObstaclePattern = [
-    "tall-barrier", "wide-block", "cube", "energy-wall", "barrier-pair", "block",
-    "energy-wall", "tall-barrier", "wide-block", "barrier", "cube", "barrier-pair"
+    "tall-barrier", "moving-barrier-slow", "cube", "energy-wall", "barrier-pair", "moving-barrier-reversing",
+    "wide-block", "energy-wall", "tall-barrier", "moving-barrier-slow", "barrier", "moving-barrier-reversing"
   ];
   const particleTints = ["94, 238, 255", "168, 126, 255", "255, 112, 224"];
   const phaseSpacing = [
@@ -409,6 +409,10 @@
     return centerX + (index - .5) * .5 * totalLaneWidth;
   }
 
+  function isMovingBarrier(obstacle) {
+    return obstacle.kind === "moving-barrier-slow" || obstacle.kind === "moving-barrier-reversing";
+  }
+
   function drawLaneGuides(centerX, centerY, minSide) {
     const horizonY = centerY + height * .035;
     const foregroundY = height * .97;
@@ -421,8 +425,7 @@
     ctx.shadowBlur = advanced ? 21 : 12;
 
     for (const boundary of [-.5, 0, .5]) {
-      const laneGlow = !advanced ? "80, 227, 255"
-        : boundary === 0 ? "81, 247, 255" : boundary < 0 ? "145, 122, 255" : "255, 91, 220";
+      const laneGlow = advanced ? "81, 247, 255" : "80, 227, 255";
       const gradient = ctx.createLinearGradient(0, horizonY, 0, foregroundY);
       gradient.addColorStop(0, `rgba(${laneGlow}, ${advanced ? .12 : .05})`);
       gradient.addColorStop(.52, `rgba(${laneGlow}, ${advanced ? .48 : boundary === 0 ? .3 : .25})`);
@@ -456,26 +459,31 @@
   function getObstacleBounds(obstacle, centerX, centerY, minSide) {
     const playerY = height * .79;
     const y = centerY + (playerY - centerY) * obstacle.progress;
-    const x = laneX(obstacle.lane, y, centerX);
+    let x = laneX(obstacle.lane, y, centerX);
     const scale = Math.min(1, minSide / 650);
     if (obstacle.kind) {
       const laneSpan = Math.min(width * .64, 680) * (y / height) * .5;
+      if (isMovingBarrier(obstacle)) x += (obstacle.lateralOffset || 0) * laneSpan;
       const isBarrier = obstacle.kind === "barrier" || obstacle.kind === "barrier-pair";
       const obstacleWidth = obstacle.kind === "cube"
         ? Math.max(16, laneSpan * (.34 + obstacle.progress * .22))
-        : obstacle.kind === "tall-barrier"
-          ? laneSpan * (.42 + obstacle.progress * .04)
-          : laneSpan * (obstacle.kind === "wide-block" ? .9 : obstacle.kind === "energy-wall" ? .94 : isBarrier ? .9 : .76);
+        : isMovingBarrier(obstacle)
+          ? laneSpan * .48
+          : obstacle.kind === "tall-barrier"
+            ? laneSpan * (.42 + obstacle.progress * .04)
+            : laneSpan * (obstacle.kind === "wide-block" ? .9 : obstacle.kind === "energy-wall" ? .94 : isBarrier ? .9 : .76);
       const obstacleHeight = obstacle.kind === "cube"
         ? obstacleWidth
-        : obstacle.kind === "tall-barrier"
-          ? (42 + obstacle.progress * 42) * scale
-          : obstacle.kind === "wide-block"
-            ? (21 + obstacle.progress * 26) * scale
-            : obstacle.kind === "energy-wall"
-              ? (25 + obstacle.progress * 30) * scale
-              : (isBarrier ? 16 + obstacle.progress * 24 : 12 + obstacle.progress * 22)
-                * scale * (obstacle.kind === "barrier-pair" ? 2.4 : 1);
+        : isMovingBarrier(obstacle)
+          ? (18 + obstacle.progress * 22) * scale
+          : obstacle.kind === "tall-barrier"
+            ? (42 + obstacle.progress * 42) * scale
+            : obstacle.kind === "wide-block"
+              ? (21 + obstacle.progress * 26) * scale
+              : obstacle.kind === "energy-wall"
+                ? (25 + obstacle.progress * 30) * scale
+                : (isBarrier ? 16 + obstacle.progress * 24 : 12 + obstacle.progress * 22)
+                  * scale * (obstacle.kind === "barrier-pair" ? 2.4 : 1);
       return {
         x, y, width: obstacleWidth, height: obstacleHeight,
         left: x - obstacleWidth / 2, right: x + obstacleWidth / 2,
@@ -506,6 +514,29 @@
       && first.top < second.bottom && first.bottom > second.top;
   }
 
+  function drawMovingBarrierTrail(obstacle, bounds, playerScale) {
+    const trailLength = Math.max(12, Math.min(36, bounds.width * .58));
+    const trailEndX = bounds.x - obstacle.motionDirection * trailLength;
+    const trailStart = ctx.createLinearGradient(trailEndX, bounds.y, bounds.x, bounds.y);
+    trailStart.addColorStop(0, "rgba(255, 119, 43, 0)");
+    trailStart.addColorStop(.55, "rgba(255, 136, 49, .34)");
+    trailStart.addColorStop(1, "rgba(255, 192, 87, .92)");
+    ctx.save();
+    ctx.strokeStyle = trailStart;
+    ctx.lineCap = "round";
+    ctx.shadowColor = "#ff8c35";
+    ctx.shadowBlur = 9;
+    for (let streak = -1; streak <= 1; streak++) {
+      ctx.globalAlpha = streak === 0 ? .9 : .5;
+      ctx.lineWidth = Math.max(1, (streak === 0 ? 2 : 1) * playerScale);
+      ctx.beginPath();
+      ctx.moveTo(trailEndX, bounds.y + streak * bounds.height * .24);
+      ctx.lineTo(bounds.x - obstacle.motionDirection * 2, bounds.y + streak * bounds.height * .24);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawObstacles(centerX, centerY, minSide) {
     const playerScale = Math.min(1, minSide / 650);
     for (const obstacle of obstacles) {
@@ -516,7 +547,25 @@
         ctx.save();
         ctx.shadowColor = dangerColor;
         ctx.shadowBlur = 13 + obstacle.progress * 15;
-        if (obstacle.kind === "cube") {
+        if (isMovingBarrier(obstacle)) {
+          drawMovingBarrierTrail(obstacle, bounds, playerScale);
+          const gradient = ctx.createLinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom);
+          gradient.addColorStop(0, "rgba(255, 120, 45, .68)");
+          gradient.addColorStop(.5, "rgba(255, 49, 39, .9)");
+          gradient.addColorStop(1, "rgba(255, 164, 56, .74)");
+          roundedRectPath(bounds.left, bounds.top, bounds.width, bounds.height, Math.max(3, bounds.height * .2));
+          ctx.fillStyle = gradient;
+          ctx.strokeStyle = closeHazard ? "#ff4537" : "#ffab42";
+          ctx.lineWidth = 2;
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(255, 237, 191, .9)";
+          ctx.lineWidth = Math.max(1, playerScale * 1.4);
+          ctx.beginPath();
+          ctx.moveTo(bounds.left + bounds.width * .16, bounds.y);
+          ctx.lineTo(bounds.right - bounds.width * .16, bounds.y);
+          ctx.stroke();
+        } else if (obstacle.kind === "cube") {
           const face = bounds.width * .66;
           ctx.fillStyle = activeLevel === 2 && !closeHazard ? "rgba(255, 135, 47, .63)" : "rgba(255, 43, 68, .68)";
           ctx.strokeStyle = dangerColor;
@@ -638,7 +687,9 @@
 
   function drawObstacleWarnings(obstacle, bounds, centerX) {
     const warningY = Math.max(38, bounds.top - 22);
-    const dangerX = laneX(obstacle.lane, warningY, centerX);
+    const warningLaneSpan = Math.min(width * .64, 680) * (warningY / height) * .5;
+    const dangerX = laneX(obstacle.lane, warningY, centerX)
+      + (isMovingBarrier(obstacle) ? obstacle.lateralOffset * warningLaneSpan : 0);
     const safeX = laneX(obstacle.safeLane === undefined ? 1 - obstacle.lane : obstacle.safeLane, warningY, centerX);
     ctx.save();
     ctx.textAlign = "center";
@@ -662,6 +713,18 @@
       ctx.shadowBlur = 0;
       ctx.fillText("!", 0, 2);
       ctx.translate(-dangerX, -warningY);
+      if (isMovingBarrier(obstacle) && obstacle.directionChangeRemaining > 0) {
+        const arrowY = Math.max(16, warningY - 16);
+        const nudge = Math.sin(elapsed * .025) * 2;
+        ctx.save();
+        ctx.globalAlpha = .72 + Math.sin(elapsed * .02) * .28;
+        ctx.fillStyle = "#ffd26a";
+        ctx.shadowColor = "#ff9d38";
+        ctx.shadowBlur = 12;
+        ctx.font = "900 12px Orbitron, sans-serif";
+        ctx.fillText(obstacle.motionDirection > 0 ? "→" : "←", dangerX + nudge, arrowY);
+        ctx.restore();
+      }
       ctx.strokeStyle = "#61f4ff";
       ctx.fillStyle = "rgba(12, 47, 68, .92)";
       ctx.shadowColor = "#48eaff";
@@ -1023,12 +1086,37 @@
         targetSequences.set(obstacle.sequenceId, { remaining: 2, avoided: 0, failed: false });
       }
     }
+    if (isMovingBarrier(obstacle)) {
+      const phaseSpeed = 1 + Math.min(currentPhase - 1, 8) * .04;
+      obstacle.lateralOffset = 0;
+      obstacle.lateralAmplitude = .21;
+      obstacle.motionDirection = obstaclePatternIndex % 2 === 0 ? 1 : -1;
+      obstacle.motionSpeed = (obstacle.kind === "moving-barrier-slow" ? .00016 : .00042) * phaseSpeed;
+      obstacle.directionChangeRemaining = 0;
+    }
     obstacles.push(obstacle);
     nextObstacleLane = 1 - nextObstacleLane;
     obstaclePatternIndex += 1;
     const spacingByLevel = activeLevel === 2 ? levelTwoSpacing : phaseSpacing;
     const spacing = spacingByLevel[Math.min(currentPhase - 1, spacingByLevel.length - 1)];
     nextSpawnDelay = random(spacing.min, spacing.max);
+  }
+
+  function updateObstacleMotion(obstacle, dt) {
+    if (!isMovingBarrier(obstacle)) return;
+    obstacle.directionChangeRemaining = Math.max(0, obstacle.directionChangeRemaining - dt);
+    const nextOffset = obstacle.lateralOffset + obstacle.motionDirection * obstacle.motionSpeed * dt;
+    if (nextOffset >= obstacle.lateralAmplitude) {
+      obstacle.lateralOffset = obstacle.lateralAmplitude;
+      obstacle.motionDirection = -1;
+      obstacle.directionChangeRemaining = 720;
+    } else if (nextOffset <= -obstacle.lateralAmplitude) {
+      obstacle.lateralOffset = -obstacle.lateralAmplitude;
+      obstacle.motionDirection = 1;
+      obstacle.directionChangeRemaining = 720;
+    } else {
+      obstacle.lateralOffset = nextOffset;
+    }
   }
 
   function updateTargetTracker() {
@@ -1341,6 +1429,7 @@
           <li><span class="instruction-key">A / D</span><span>Use the left and right keys as an alternative.</span></li>
           <li><span class="instruction-key">PLAN</span><span>Red/orange markers flag hazards; cyan SAFE marks the open lane.</span></li>
           <li><span class="instruction-key">TARGETS</span><span>In Level 2, follow both target markers and use the safe route to clear each two-step sequence for +25 points.</span></li>
+          <li><span class="instruction-key">MOVERS</span><span>Level 2 barriers slide within their lane; follow the direction arrows and use the opposite safe lane.</span></li>
           <li><span class="instruction-key">DODGE</span><span>Switch before the obstacle reaches the player.</span></li>
           <li><span class="instruction-key">SURVIVE</span><span>The tunnel gets faster the farther you travel.</span></li>
         </ul>`;
@@ -1446,6 +1535,7 @@
     let collided = false;
     for (const obstacle of obstacles) {
       obstacle.progress += dt * speed * 2.15;
+      updateObstacleMotion(obstacle, dt);
       if (boundsOverlap(getObstacleBounds(obstacle, centerX, centerY, minSide), playerBounds)) {
         collided = true;
         recordTargetSequenceOutcome(obstacle, false);
