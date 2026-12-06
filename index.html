@@ -218,21 +218,31 @@
         </div>
       </section>
 
-      <section class="level-complete-layer ultimate-complete-layer" id="ultimate-complete-layer" aria-labelledby="ultimate-complete-title" hidden>
-        <div class="completion-card ultimate-completion-card">
-          <div class="completion-kicker">NEXUS ARCADE // FINAL SECTOR</div>
-          <div class="completion-seal" aria-hidden="true"><span>★</span></div>
-          <h2 id="ultimate-complete-title"><span>ULTIMATE CHALLENGE</span> SURVIVED!</h2>
-          <p class="completion-subtitle">You conquered every section of the tunnel.</p>
-          <div class="completion-stats">
-            <div><span>ULTIMATE OBSTACLES</span><strong id="ultimate-complete-obstacles">30</strong></div>
-            <div><span>FINAL LEVEL 2 SCORE</span><strong id="ultimate-complete-score">0</strong><small>PTS</small></div>
-            <div><span>REMAINING LIVES</span><strong id="ultimate-complete-lives">0</strong></div>
-            <div><span>SUCCESSFUL LANE SWITCHES</span><strong id="ultimate-complete-switches">0</strong></div>
+      <section class="game-victory-layer" id="game-victory-layer" aria-labelledby="victory-title" hidden>
+        <div class="game-victory-card">
+          <div class="victory-kicker">NEXUS ARCADE // FINAL SECTOR CLEARED</div>
+          <div class="victory-seal" aria-hidden="true"><span>★</span></div>
+          <h2 id="victory-title">TUNNEL SHIFT <span>– GAME COMPLETED!</span></h2>
+          <div class="victory-achievement" id="victory-achievement">TUNNEL MASTER!</div>
+          <div class="victory-stats" aria-label="Final performance statistics">
+            <div><span>TOTAL GAME SCORE</span><strong id="victory-total-score">0</strong><small>PTS</small></div>
+            <div><span>LEVEL 1 SCORE</span><strong id="victory-level-one-score">0</strong><small>PTS</small></div>
+            <div><span>LEVEL 2 SCORE</span><strong id="victory-level-two-score">0</strong><small>PTS</small></div>
+            <div><span>TOTAL OBSTACLES AVOIDED</span><strong id="victory-obstacles">0</strong></div>
+            <div><span>TOTAL LANE SWITCHES</span><strong id="victory-switches">0</strong></div>
+            <div><span>TOTAL PHASES COMPLETED</span><strong id="victory-phases">28 / 28</strong></div>
+            <div><span>REMAINING LIVES</span><strong id="victory-lives">0</strong></div>
+            <div><span>GAME COMPLETION</span><strong id="victory-completion">100%</strong></div>
           </div>
-          <div class="completion-actions">
-            <button class="start-button" id="ultimate-replay-button" type="button"><span>REPLAY ULTIMATE CHALLENGE</span><span class="button-arrow">↗</span></button>
-            <button class="replay-button" id="ultimate-title-button" type="button">RETURN TO TITLE</button>
+          <section class="victory-score-details" id="victory-score-details" aria-label="Complete score summary" hidden>
+            <div><span>LEVEL 1 BREAKDOWN</span><strong id="victory-level-one-breakdown">0 PTS · 0 AVOIDS · 0 SWITCHES</strong></div>
+            <div><span>LEVEL 2 BREAKDOWN</span><strong id="victory-level-two-breakdown">0 PTS · 0 AVOIDS · 0 SWITCHES</strong></div>
+          </section>
+          <p class="victory-storage-notice" id="victory-storage-notice" role="status" hidden></p>
+          <div class="victory-actions">
+            <button class="start-button" id="victory-play-again" type="button"><span>PLAY AGAIN</span><span class="button-arrow">↗</span></button>
+            <button class="replay-button" id="victory-main-menu" type="button">MAIN MENU</button>
+            <button class="victory-score-button" id="victory-view-score" type="button" aria-expanded="false">VIEW SCORE</button>
           </div>
         </div>
       </section>

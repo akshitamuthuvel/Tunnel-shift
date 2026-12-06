@@ -8,6 +8,10 @@
   const startButton = document.getElementById("start-button");
   const hud = document.getElementById("game-hud");
   const scorePanel = document.getElementById("score-panel");
+  const gameVictoryLayer = document.getElementById("game-victory-layer");
+  const victoryScoreDetails = document.getElementById("victory-score-details");
+  const victoryViewScoreButton = document.getElementById("victory-view-score");
+  const victoryStorageNotice = document.getElementById("victory-storage-notice");
   const ultimatePanel = document.getElementById("ultimate-panel");
   const ultimateSectionLabel = document.getElementById("ultimate-section-label");
   const ultimateSectionNumber = document.getElementById("ultimate-section-number");
@@ -42,7 +46,6 @@
   const level2IntroScore = document.getElementById("level2-intro-score");
   const level2IntroProgress = document.getElementById("level2-intro-progress");
   const levelCompleteLayer = document.getElementById("level-complete-layer");
-  const ultimateCompleteLayer = document.getElementById("ultimate-complete-layer");
   const level2Button = document.getElementById("level2-button");
   const introStorageNotice = document.getElementById("intro-storage-notice");
   const completionNotice = document.getElementById("completion-notice");
@@ -106,6 +109,11 @@
   const ultimateStart = 42;
   const ultimateSectionSize = 6;
   const ultimateTarget = 30;
+  const laterLevelTwoPhaseCount = 11;
+  const laterLevelTwoPhaseSize = 4;
+  const phase19Start = ultimateStart + ultimateTarget + laterLevelTwoPhaseCount * laterLevelTwoPhaseSize;
+  const phase19Target = 8;
+  const levelTwoCompletionTarget = phase19Start + phase19Target;
   const ultimateSections = [
     {
       key: "static",
@@ -174,6 +182,11 @@
     "tall-barrier", "moving-barrier-reversing", "cube", "energy-wall",
     "barrier-pair", "moving-barrier-slow", "block", "wide-block"
   ];
+  const phase19ObstaclePattern = [
+    "moving-barrier-reversing", "barrier-pair", "energy-wall", "moving-barrier-slow",
+    "wide-block", "cube", "tall-barrier", "moving-barrier-reversing", "block", "barrier-pair"
+  ];
+  const phase19SpawnIntervals = [900, 860, 880, 820, 850, 800, 830, 780];
   const particleTints = ["94, 238, 255", "168, 126, 255", "255, 112, 224"];
   const phaseSpacing = [
     { min: 2050, max: 2450 },
@@ -199,6 +212,7 @@
   let activeLevel = 1;
   let levelTwoUnlocked = false;
   let previousLevelOneScore = null;
+  let previousLevelOneResult = null;
   let level2IntroRemaining = 0;
   let playerEntranceProgress = 1;
   let lane = 0;
@@ -456,7 +470,7 @@
   }
 
   function createVictoryConfetti() {
-    const colors = ["#6ef6ff", "#aa86ff", "#ff79dd", "#5c92ff", "#ffe893"];
+    const colors = ["#6ef6ff", "#aa86ff", "#ff79dd", "#5c92ff", "#ffe893", "#ffb84d", "#fff4b0"];
     confettiPieces = Array.from({ length: 150 }, () => ({
       x: random(0, width),
       y: random(-height, height),
@@ -472,8 +486,9 @@
   function drawCompletionBackground(now, dt) {
     const gradient = ctx.createLinearGradient(0, 0, width, height);
     gradient.addColorStop(0, "#21104d");
-    gradient.addColorStop(.38, "#123a72");
-    gradient.addColorStop(.72, "#4a1b72");
+    gradient.addColorStop(.28, "#123a72");
+    gradient.addColorStop(.56, "#4a1b72");
+    gradient.addColorStop(.82, "#7a285e");
     gradient.addColorStop(1, "#102d63");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, width, height);
@@ -526,6 +541,30 @@
       ctx.shadowColor = piece.color;
       ctx.shadowBlur = 9;
       ctx.fillRect(-piece.size / 2, -piece.size * .8, piece.size, piece.size * 1.6);
+      ctx.restore();
+    }
+    const fireworkColors = ["#ffdc76", "#6ef6ff", "#ff79dd"];
+    for (let burstIndex = 0; burstIndex < fireworkColors.length; burstIndex += 1) {
+      const progress = (now * .00012 + burstIndex / fireworkColors.length) % 1;
+      if (progress > .82) continue;
+      const radius = progress * Math.min(width, height) * .16;
+      const x = width * (.2 + burstIndex * .3) + Math.sin(now * .0004 + burstIndex) * 22;
+      const y = height * (.2 + (burstIndex % 2) * .15);
+      ctx.save();
+      ctx.globalAlpha = (1 - progress / .82) * .8;
+      ctx.strokeStyle = fireworkColors[burstIndex];
+      ctx.shadowColor = fireworkColors[burstIndex];
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 1.5;
+      for (let ray = 0; ray < 14; ray += 1) {
+        const angle = (Math.PI * 2 * ray) / 14 + now * .00015;
+        const inner = radius * .35;
+        const outer = radius * (ray % 2 ? .82 : 1);
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(angle) * inner, y + Math.sin(angle) * inner);
+        ctx.lineTo(x + Math.cos(angle) * outer, y + Math.sin(angle) * outer);
+        ctx.stroke();
+      }
       ctx.restore();
     }
     ctx.shadowBlur = 0;
@@ -1139,6 +1178,7 @@
     advancedModeLabel.hidden = true;
     gameOverLayer.hidden = true;
     levelCompleteLayer.hidden = true;
+    gameVictoryLayer.hidden = true;
     completionNotice.hidden = true;
     shell.classList.add("is-entering");
     startButton.disabled = true;
@@ -1227,13 +1267,14 @@
   }
 
   function getUltimateSectionIndex() {
-    if (activeLevel !== 2 || obstaclesAvoided < ultimateStart) return -1;
+    if (activeLevel !== 2 || obstaclesAvoided < ultimateStart
+      || obstaclesAvoided >= ultimateStart + ultimateTarget) return -1;
     return Math.min(Math.floor((obstaclesAvoided - ultimateStart) / ultimateSectionSize), ultimateSections.length - 1);
   }
 
   function updateUltimateHUD() {
     const ultimatePhase = activeLevel === 2 && currentPhase === 7
-      && (state === "playing" || state === "over" || state === "ultimateComplete");
+      && (state === "playing" || state === "over");
     ultimatePanel.hidden = !ultimatePhase;
     if (!ultimatePhase) {
       delete shell.dataset.ultimateSection;
@@ -1260,6 +1301,16 @@
 
   function getPhaseState() {
     if (activeLevel === 2) {
+      if (obstaclesAvoided >= phase19Start) {
+        return { phase: 19, progress: Math.min((obstaclesAvoided - phase19Start) / phase19Target, 1) };
+      }
+      if (obstaclesAvoided >= ultimateStart + ultimateTarget) {
+        const laterAvoidances = obstaclesAvoided - ultimateStart - ultimateTarget;
+        return {
+          phase: 8 + Math.floor(laterAvoidances / laterLevelTwoPhaseSize),
+          progress: (laterAvoidances % laterLevelTwoPhaseSize) / laterLevelTwoPhaseSize
+        };
+      }
       if (obstaclesAvoided >= ultimateStart) {
         const progress = Math.min((obstaclesAvoided - ultimateStart) / ultimateTarget, 1);
         return { phase: 7, progress };
@@ -1294,6 +1345,9 @@
 
   function getTargetSpeed() {
     const phaseState = getPhaseState();
+    if (activeLevel === 2 && phaseState.phase === 19) {
+      return .00039 + phaseState.progress * .000035;
+    }
     if (activeLevel === 2 && phaseState.phase === 7) {
       return .00037 + phaseState.progress * .00004;
     }
@@ -1310,11 +1364,16 @@
       currentPhase = phaseState.phase;
       if (activeLevel === 2) {
         const ultimatePhase = currentPhase === 7;
+        const finalPhase = currentPhase === 19;
         const precisionPhase = currentPhase === 6;
         const combinedChallenge = currentPhase >= 5;
         const fastSwitchPhase = currentPhase >= 4;
         hudStatus.textContent = ultimatePhase
           ? "ULTIMATE CHALLENGE // SECTION A"
+          : finalPhase
+            ? "PHASE 19 // FINAL SURVIVAL TEST"
+          : currentPhase >= 8
+            ? `SURVIVAL SEQUENCE // PHASE ${currentPhase}`
           : precisionPhase
             ? `PRECISION RUN // PHASE ${currentPhase}`
           : combinedChallenge
@@ -1322,6 +1381,10 @@
             : fastSwitchPhase ? `FAST SWITCH // PHASE ${currentPhase}` : `ADVANCED MODE // PHASE ${currentPhase}`;
         challengeBanner.textContent = ultimatePhase
           ? "ULTIMATE CHALLENGE – SURVIVE THE TUNNEL!"
+          : finalPhase
+            ? "PHASE 19 // FINAL SURVIVAL TEST"
+          : currentPhase >= 8
+            ? `LEVEL 2 // PHASE ${currentPhase}`
           : precisionPhase
             ? `PRECISION CHALLENGE // PHASE ${currentPhase}`
           : combinedChallenge
@@ -1377,11 +1440,13 @@
     const hazardLane = nextObstacleLane;
     const ultimatePhase = activeLevel === 2 && currentPhase === 7;
     const ultimateSectionIndex = ultimatePhase ? getUltimateSectionIndex() : -1;
+    const finalPhase = activeLevel === 2 && currentPhase === 19;
     const precisionPhase = activeLevel === 2 && currentPhase === 6;
     const combinedChallenge = activeLevel === 2 && currentPhase >= 5;
     const fastSwitchPhase = activeLevel === 2 && currentPhase >= 4;
     let pattern = obstaclePattern;
-    if (ultimatePhase) pattern = ultimateSections[ultimateSectionIndex].pattern;
+    if (finalPhase) pattern = phase19ObstaclePattern;
+    else if (ultimatePhase) pattern = ultimateSections[ultimateSectionIndex].pattern;
     else if (precisionPhase) pattern = precisionObstaclePattern;
     else if (combinedChallenge) pattern = combinedChallengeObstaclePattern;
     else if (fastSwitchPhase) pattern = fastSwitchObstaclePattern;
@@ -1409,7 +1474,7 @@
         : obstaclePatternIndex % 2 === 0 ? 1 : -1;
       const fastMotionMultiplier = ultimatePhase
         ? 1.3 + ultimateSectionIndex * .08
-        : fastSwitchPhase ? 1.18 : 1;
+        : finalPhase ? 1.45 : fastSwitchPhase ? 1.18 : 1;
       obstacle.motionSpeed = (obstacle.kind === "moving-barrier-slow" ? .00016 : .00042)
         * phaseSpeed * fastMotionMultiplier;
       obstacle.directionChangeRemaining = 0;
@@ -1426,6 +1491,9 @@
     } else if (precisionPhase) {
       const interval = precisionSpawnIntervals[(obstaclePatternIndex - 1) % precisionSpawnIntervals.length];
       nextSpawnDelay = random(interval - 40, interval + 40);
+    } else if (finalPhase) {
+      const interval = phase19SpawnIntervals[(obstaclePatternIndex - 1) % phase19SpawnIntervals.length];
+      nextSpawnDelay = random(interval - 35, interval + 35);
     } else {
       nextSpawnDelay = random(spacing.min, spacing.max);
     }
@@ -1736,7 +1804,7 @@
     }
     playTone(740, .18, "sine", .06);
     if (activeLevel === 1 && obstaclesAvoided >= levelTarget) completeLevelOne();
-    if (activeLevel === 2 && obstaclesAvoided >= ultimateStart + ultimateTarget) completeUltimateChallenge();
+    if (activeLevel === 2 && obstaclesAvoided >= levelTwoCompletionTarget) completeGame();
   }
 
   function registerCollision(message = "COLLISION!") {
@@ -1773,21 +1841,27 @@
     hazardZoneAlert.hidden = true;
     hazardZoneAlert.dataset.phase = "";
     const ultimateAttempt = activeLevel === 2 && currentPhase === 7;
-    document.getElementById("game-over-kicker").textContent = ultimateAttempt
-      ? "ULTIMATE CHALLENGE // RUN COMPLETE" : "SIGNAL LOST // RUN COMPLETE";
+    const finalPhaseAttempt = activeLevel === 2 && currentPhase === 19;
+    document.getElementById("game-over-kicker").textContent = finalPhaseAttempt
+      ? "PHASE 19 // RUN COMPLETE"
+      : ultimateAttempt ? "ULTIMATE CHALLENGE // RUN COMPLETE" : "SIGNAL LOST // RUN COMPLETE";
     document.getElementById("game-over-title").textContent = "RUN";
-    document.getElementById("game-over-emphasis").textContent = ultimateAttempt ? "INCOMPLETE" : "ENDED";
-    document.getElementById("game-over-summary").textContent = ultimateAttempt
-      ? `ULTIMATE ${Math.max(0, obstaclesAvoided - ultimateStart)} / ${ultimateTarget} // ${lives} LIVES // ${successfulLaneSwitches} SWITCHES`
-      : "Final score";
+    document.getElementById("game-over-emphasis").textContent =
+      ultimateAttempt || finalPhaseAttempt ? "INCOMPLETE" : "ENDED";
+    document.getElementById("game-over-summary").textContent = finalPhaseAttempt
+      ? `FINAL PHASE ${Math.max(0, obstaclesAvoided - phase19Start)} / ${phase19Target} // ${lives} LIVES`
+      : ultimateAttempt
+        ? `ULTIMATE ${Math.max(0, obstaclesAvoided - ultimateStart)} / ${ultimateTarget} // ${lives} LIVES // ${successfulLaneSwitches} SWITCHES`
+        : "Final score";
     document.getElementById("final-score").textContent = `${Math.floor(score)} pts`;
     gameOverLayer.hidden = false;
     playTone(100, .45, "triangle", .08);
   }
 
-  function completeUltimateChallenge() {
-    if (state !== "playing" || activeLevel !== 2 || currentPhase !== 7) return;
-    state = "ultimateComplete";
+  function completeGame() {
+    if (state !== "playing" || activeLevel !== 2 || currentPhase !== 19
+      || obstaclesAvoided < levelTwoCompletionTarget) return;
+    state = "completed";
     obstacles = [];
     hazardZone = null;
     hazardZoneAlert.hidden = true;
@@ -1797,12 +1871,64 @@
     targetTracker.hidden = true;
     precisionPanel.hidden = true;
     gameOverLayer.hidden = true;
+    levelCompleteLayer.hidden = true;
     hud.hidden = true;
-    ultimateCompleteLayer.hidden = false;
-    document.getElementById("ultimate-complete-obstacles").textContent = String(ultimateTarget);
-    document.getElementById("ultimate-complete-score").textContent = String(Math.floor(score));
-    document.getElementById("ultimate-complete-lives").textContent = String(lives);
-    document.getElementById("ultimate-complete-switches").textContent = String(successfulLaneSwitches);
+    gameVictoryLayer.hidden = false;
+    const levelOne = previousLevelOneResult || {
+      score: previousLevelOneScore || 0,
+      obstaclesAvoided: 0,
+      successfulLaneSwitches: 0,
+      remainingLives: 0
+    };
+    const levelTwo = {
+      score: Math.floor(score),
+      obstaclesAvoided,
+      successfulLaneSwitches,
+      remainingLives: lives
+    };
+    const totalScore = levelOne.score + levelTwo.score;
+    const totalAvoided = levelOne.obstaclesAvoided + levelTwo.obstaclesAvoided;
+    const totalSwitches = levelOne.successfulLaneSwitches + levelTwo.successfulLaneSwitches;
+    const achievement = lives === 3
+      ? "TUNNEL MASTER!"
+      : totalScore >= 5000 ? "NEON LEGEND!" : "TUNNEL SURVIVOR!";
+    document.getElementById("victory-total-score").textContent = String(totalScore);
+    document.getElementById("victory-level-one-score").textContent = String(levelOne.score);
+    document.getElementById("victory-level-two-score").textContent = String(levelTwo.score);
+    document.getElementById("victory-obstacles").textContent = String(totalAvoided);
+    document.getElementById("victory-switches").textContent = String(totalSwitches);
+    document.getElementById("victory-phases").textContent = "28 / 28";
+    document.getElementById("victory-lives").textContent = String(lives);
+    document.getElementById("victory-completion").textContent = "100%";
+    document.getElementById("victory-achievement").textContent = achievement;
+    document.getElementById("victory-level-one-breakdown").textContent =
+      `${levelOne.score} PTS · ${levelOne.obstaclesAvoided} AVOIDS · ${levelOne.successfulLaneSwitches} SWITCHES`;
+    document.getElementById("victory-level-two-breakdown").textContent =
+      `${levelTwo.score} PTS · ${levelTwo.obstaclesAvoided} AVOIDS · ${levelTwo.successfulLaneSwitches} SWITCHES`;
+    victoryScoreDetails.hidden = true;
+    victoryViewScoreButton.setAttribute("aria-expanded", "false");
+    victoryViewScoreButton.textContent = "VIEW SCORE";
+    victoryStorageNotice.hidden = true;
+    try {
+      window.localStorage.setItem(progressStorageKey, JSON.stringify({
+        level2Unlocked: true,
+        level1Result: levelOne,
+        gameResult: {
+          score: totalScore,
+          obstaclesAvoided: totalAvoided,
+          successfulLaneSwitches: totalSwitches,
+          remainingLives: lives,
+          phasesCompleted: 28,
+          completionPercentage: 100,
+          completedAt: new Date().toISOString()
+        }
+      }));
+    } catch (error) {
+      console.error("Unable to save the completed game result.", error);
+      victoryStorageNotice.textContent = "Your score is shown, but could not be saved in this browser.";
+      victoryStorageNotice.hidden = false;
+    }
+    createVictoryConfetti();
     syncUltimateMusic();
     playTone(880, .45, "sine", .07);
   }
@@ -1847,6 +1973,7 @@
     }
     levelTwoUnlocked = true;
     previousLevelOneScore = levelOneResult.score;
+    previousLevelOneResult = levelOneResult;
     level2Button.hidden = false;
     completionNotice.hidden = true;
     beginLevelTwo();
@@ -1871,7 +1998,7 @@
     hud.hidden = false;
     gameOverLayer.hidden = true;
     levelCompleteLayer.hidden = true;
-    ultimateCompleteLayer.hidden = true;
+    gameVictoryLayer.hidden = true;
     level2IntroLayer.hidden = false;
     level2IntroLayer.classList.remove("is-arriving");
     void level2IntroLayer.offsetWidth;
@@ -1958,11 +2085,21 @@
         throw new Error("Saved progress has an invalid format.");
       }
       if (progress.level2Unlocked) {
-        const scoreFromLevelOne = progress.level1Result && progress.level1Result.score;
-        if (!Number.isFinite(scoreFromLevelOne)) {
-          throw new Error("Saved Level 1 result has an invalid score.");
+        const result = progress.level1Result;
+        if (!result || !Number.isFinite(result.score)
+          || !Number.isFinite(result.obstaclesAvoided)
+          || !Number.isFinite(result.successfulLaneSwitches)
+          || !Number.isFinite(result.remainingLives)) {
+          throw new Error("Saved Level 1 result is incomplete.");
         }
-        previousLevelOneScore = scoreFromLevelOne;
+        previousLevelOneResult = {
+          score: result.score,
+          obstaclesAvoided: result.obstaclesAvoided,
+          successfulLaneSwitches: result.successfulLaneSwitches,
+          remainingLives: result.remainingLives,
+          completionPercentage: Number.isFinite(result.completionPercentage) ? result.completionPercentage : 100
+        };
+        previousLevelOneScore = result.score;
       }
       levelTwoUnlocked = progress.level2Unlocked;
       level2Button.hidden = !levelTwoUnlocked;
@@ -2005,7 +2142,7 @@
     hud.hidden = true;
     gameOverLayer.hidden = true;
     levelCompleteLayer.hidden = true;
-    ultimateCompleteLayer.hidden = true;
+    gameVictoryLayer.hidden = true;
     level2IntroLayer.hidden = true;
     advancedModeLabel.hidden = true;
     ultimatePanel.hidden = true;
@@ -2031,6 +2168,7 @@
           <li><span class="instruction-key">COMBINED</span><span>Level 2 Phase 5 mixes static, moving and timed hazards; follow the cyan targets and warning markers.</span></li>
           <li><span class="instruction-key">TIMING</span><span>Level 2 Phase 6 uses WAIT, GET READY and SWITCH NOW signals. Switch in the window for precision points.</span></li>
           <li><span class="instruction-key">ULTIMATE</span><span>Phase 7 has five six-obstacle tests. Survive all 30 barriers and danger zones to clear the tunnel; enable sound for the challenge soundtrack.</span></li>
+          <li><span class="instruction-key">FINAL RUN</span><span>Clear Phases 8–18, then survive the eight-obstacle Phase 19 finale to complete the game.</span></li>
           <li><span class="instruction-key">DODGE</span><span>Switch before the obstacle reaches the player.</span></li>
           <li><span class="instruction-key">SURVIVE</span><span>The tunnel gets faster the farther you travel.</span></li>
         </ul>`;
@@ -2095,7 +2233,7 @@
 
   function syncUltimateMusic() {
     const shouldPlay = soundEnabled && audioContext && activeLevel === 2
-      && currentPhase === 7 && state === "playing";
+      && (currentPhase === 7 || currentPhase === 19) && state === "playing";
     if (!shouldPlay) {
       window.clearTimeout(ultimateMusicTimer);
       ultimateMusicTimer = 0;
@@ -2104,7 +2242,9 @@
     }
     if (ultimateMusicTimer) return;
 
-    const notes = [146.83, 220, 293.66, 369.99, 220, 329.63, 440, 369.99];
+    const notes = currentPhase === 19
+      ? [164.81, 246.94, 329.63, 392, 246.94, 369.99, 493.88, 392]
+      : [146.83, 220, 293.66, 369.99, 220, 329.63, 440, 369.99];
     const step = ultimateMusicStep;
     playMusicNote(notes[step], step % 2 === 0 ? "triangle" : "sine", .2, .018);
     if (step % 4 === 0) playMusicNote(notes[step] / 2, "sine", .38, .025);
@@ -2112,7 +2252,7 @@
     ultimateMusicTimer = window.setTimeout(() => {
       ultimateMusicTimer = 0;
       syncUltimateMusic();
-    }, 190);
+    }, currentPhase === 19 ? 160 : 190);
   }
 
   function playTone(frequency, duration, type, volume) {
@@ -2231,8 +2371,14 @@
   tutorialContinue.addEventListener("click", beginRun);
   document.getElementById("continue-level-two").addEventListener("click", continueToLevelTwo);
   document.getElementById("replay-level-one").addEventListener("click", beginGame);
-  document.getElementById("ultimate-replay-button").addEventListener("click", beginLevelTwo);
-  document.getElementById("ultimate-title-button").addEventListener("click", returnToTitle);
+  document.getElementById("victory-play-again").addEventListener("click", beginGame);
+  document.getElementById("victory-main-menu").addEventListener("click", returnToTitle);
+  victoryViewScoreButton.addEventListener("click", () => {
+    const expanded = victoryViewScoreButton.getAttribute("aria-expanded") !== "true";
+    victoryViewScoreButton.setAttribute("aria-expanded", String(expanded));
+    victoryScoreDetails.hidden = !expanded;
+    victoryViewScoreButton.textContent = expanded ? "HIDE SCORE" : "VIEW SCORE";
+  });
   document.getElementById("retry-button").addEventListener("click", () => {
     if (activeLevel === 2) beginLevelTwo();
     else beginGame();
@@ -2250,7 +2396,7 @@
     if (event.key === "Escape") {
       if (!modalLayer.hidden) closeModal();
       else if (state === "playing" || state === "tutorial" || state === "completed" || state === "level2Intro") returnToTitle();
-      else if (state === "over" || state === "ultimateComplete") returnToTitle();
+      else if (state === "over") returnToTitle();
       return;
     }
     if (state !== "playing" && state !== "tutorial") return;
