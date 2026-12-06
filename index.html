@@ -63,14 +63,21 @@
           <small id="speed-up-toast" aria-hidden="true">SPEED UP</small>
         </div>
         <aside class="score-panel" id="score-panel" aria-label="Run stats" hidden>
+          <div class="final-challenge-banner">FINAL LEVEL 1 CHALLENGE!</div>
           <div class="score-metric" id="score-chip"><span class="hud-label">SCORE</span><strong id="score-value">0000</strong><small>PTS</small></div>
           <div class="score-metric lives-chip" id="lives-chip"><span class="hud-label">LIVES</span><strong id="life-count">3</strong></div>
-          <div class="score-metric"><span class="hud-label">AVOIDED</span><strong id="avoided-count">0</strong></div>
+          <div class="score-metric"><span class="hud-label">AVOIDED</span><strong id="avoided-count">0 / 18</strong></div>
           <div class="score-metric"><span class="hud-label">PHASE</span><strong id="phase-value">PHASE 1</strong></div>
           <div class="phase-progress">
             <div class="phase-progress-head"><span>PHASE PROGRESS</span><strong id="phase-progress-value">0%</strong></div>
             <div class="phase-progress-track" id="phase-progress-bar" role="progressbar" aria-label="Progress through current phase" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <span id="phase-progress-fill"></span>
+            </div>
+          </div>
+          <div class="level-progress">
+            <div class="phase-progress-head"><span>LEVEL 1 TARGET</span><strong id="level-progress-value">0 / 18</strong></div>
+            <div class="phase-progress-track" id="level-progress-bar" role="progressbar" aria-label="Level 1 obstacle target" aria-valuemin="0" aria-valuemax="18" aria-valuenow="0">
+              <span id="level-progress-fill"></span>
             </div>
           </div>
         </aside>
@@ -119,9 +126,9 @@
 
       <section class="game-over-layer" id="game-over-layer" hidden>
         <div class="game-over-card">
-          <div class="modal-kicker">SIGNAL LOST // RUN COMPLETE</div>
-          <h2>RUN <span>ENDED</span></h2>
-          <p>Final score <strong id="final-score">0 pts</strong></p>
+          <div class="modal-kicker" id="game-over-kicker">SIGNAL LOST // RUN COMPLETE</div>
+          <h2><span id="game-over-title">RUN</span> <span id="game-over-emphasis">ENDED</span></h2>
+          <p><span id="game-over-summary">Final score</span> <strong id="final-score">0 pts</strong></p>
           <button class="start-button compact" id="retry-button" type="button"><span>RUN IT BACK</span><span class="button-arrow">↗</span></button>
           <button class="text-button" id="return-title" type="button">RETURN TO TITLE</button>
         </div>

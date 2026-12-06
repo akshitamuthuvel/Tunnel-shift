@@ -15,6 +15,9 @@
   const phaseProgressBar = document.getElementById("phase-progress-bar");
   const phaseProgressFill = document.getElementById("phase-progress-fill");
   const phaseProgressValue = document.getElementById("phase-progress-value");
+  const levelProgressBar = document.getElementById("level-progress-bar");
+  const levelProgressFill = document.getElementById("level-progress-fill");
+  const levelProgressValue = document.getElementById("level-progress-value");
   const speedIndicator = document.getElementById("speed-indicator");
   const speedValue = document.getElementById("speed-value");
   const hudStatus = document.getElementById("hud-status");
@@ -35,9 +38,11 @@
   const modalTitle = document.getElementById("modal-title");
   const modalContent = document.getElementById("modal-content");
   const gameOverLayer = document.getElementById("game-over-layer");
+  const levelTarget = 18;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const random = (min, max) => min + Math.random() * (max - min);
-  const obstacleKinds = ["block", "cube", "barrier"];
+  const obstaclePattern = ["block", "cube", "barrier", "barrier-pair", "cube", "barrier", "block", "barrier-pair"];
+  const particleTints = ["94, 238, 255", "168, 126, 255", "255, 112, 224"];
   // Keep the alternating hazards separated by a safe lane-switch window at the speed cap.
   const phaseSpacing = [
     { min: 2050, max: 2450 },
@@ -62,11 +67,13 @@
   let spawnClock = 0;
   let obstaclesAvoided = 0;
   let nextObstacleLane = 0;
+  let obstaclePatternIndex = 0;
   let nextSpawnDelay = 0;
   let collisionAlertRemaining = 0;
   let currentPhase = 1;
   let consecutiveAvoidances = 0;
   let comboToastRemaining = 0;
+  let speedAnimationTimer = 0;
   let obstacles = [];
   let soundEnabled = false;
   let audioContext = null;
@@ -88,7 +95,7 @@
       x: random(0, width), y: random(0, height), radius: random(.35, 1.4),
       phase: random(0, Math.PI * 2), speed: random(.4, 1.5)
     }));
-    particles = Array.from({ length: 38 }, () => ({
+    particles = Array.from({ length: 52 }, () => ({
       x: random(0, width), y: random(0, height), size: random(.7, 2.4),
       depth: random(.2, 1), phase: random(0, Math.PI * 2)
     }));
@@ -139,12 +146,14 @@
     ctx.globalAlpha = 1;
 
     for (const particle of particles) {
-      const drift = (now * .012 * particle.depth + particle.phase * 30) % (height + 40);
+      const particleSpeed = .012 + (state === "playing" ? speed * 24 : 0);
+      const drift = (now * particleSpeed * particle.depth + particle.phase * 30) % (height + 40);
       const pY = (particle.y + drift) % (height + 40) - 20;
       const pX = particle.x + Math.sin(now * .0007 + particle.phase) * 18;
       const alpha = .18 + .44 * particle.depth;
-      ctx.fillStyle = `rgba(94, 238, 255, ${alpha})`;
-      ctx.shadowColor = "#48eaff";
+      const tint = particleTints[Math.floor((now * .001 + particle.phase) % particleTints.length)];
+      ctx.fillStyle = `rgba(${tint}, ${alpha})`;
+      ctx.shadowColor = `rgb(${tint})`;
       ctx.shadowBlur = particle.size * 5;
       ctx.beginPath();
       ctx.arc(pX, pY, particle.size, 0, Math.PI * 2);
@@ -266,12 +275,14 @@
     const scale = Math.min(1, minSide / 650);
     if (obstacle.kind) {
       const laneSpan = Math.min(width * .64, 680) * (y / height) * .5;
+      const isBarrier = obstacle.kind === "barrier" || obstacle.kind === "barrier-pair";
       const obstacleWidth = obstacle.kind === "cube"
         ? Math.max(16, laneSpan * (.34 + obstacle.progress * .22))
-        : laneSpan * (obstacle.kind === "barrier" ? .9 : .76);
+        : laneSpan * (isBarrier ? .9 : .76);
       const obstacleHeight = obstacle.kind === "cube"
         ? obstacleWidth
-        : (obstacle.kind === "barrier" ? 16 + obstacle.progress * 24 : 12 + obstacle.progress * 22) * scale;
+        : (isBarrier ? 16 + obstacle.progress * 24 : 12 + obstacle.progress * 22)
+          * scale * (obstacle.kind === "barrier-pair" ? 2.4 : 1);
       return {
         x, y, width: obstacleWidth, height: obstacleHeight,
         left: x - obstacleWidth / 2, right: x + obstacleWidth / 2,
@@ -325,26 +336,33 @@
           ctx.lineTo(bounds.x + face / 2, bounds.y + face / 2);
           ctx.lineTo(bounds.x + face * .78, bounds.y + face * .72);
           ctx.stroke();
-        } else if (obstacle.kind === "barrier") {
-          roundedRectPath(bounds.left, bounds.top, bounds.width, bounds.height, Math.max(2, bounds.height * .14));
-          ctx.fillStyle = "rgba(255, 40, 76, .35)";
-          ctx.strokeStyle = "#ff677c";
-          ctx.lineWidth = 1.5;
-          ctx.fill();
-          ctx.stroke();
-          ctx.strokeStyle = "#ffc2ca";
-          ctx.lineWidth = Math.max(1.5, bounds.height * .12);
-          ctx.beginPath();
-          ctx.moveTo(bounds.left + bounds.width * .12, bounds.y);
-          ctx.lineTo(bounds.right - bounds.width * .12, bounds.y);
-          ctx.stroke();
-          ctx.strokeStyle = "rgba(255, 94, 125, .85)";
-          ctx.lineWidth = 1;
-          for (let post = .2; post < 1; post += .2) {
-            ctx.beginPath();
-            ctx.moveTo(bounds.left + bounds.width * post, bounds.top);
-            ctx.lineTo(bounds.left + bounds.width * post, bounds.bottom);
+        } else if (obstacle.kind === "barrier" || obstacle.kind === "barrier-pair") {
+          const barrierCount = obstacle.kind === "barrier-pair" ? 2 : 1;
+          const barrierHeight = barrierCount === 1 ? bounds.height : bounds.height * .3;
+          for (let barrier = 0; barrier < barrierCount; barrier++) {
+            const offset = (barrier - (barrierCount - 1) / 2) * bounds.height * .42;
+            const barrierY = bounds.y + offset;
+            const barrierTop = barrierY - barrierHeight / 2;
+            roundedRectPath(bounds.left, barrierTop, bounds.width, barrierHeight, Math.max(2, barrierHeight * .14));
+            ctx.fillStyle = "rgba(255, 40, 76, .35)";
+            ctx.strokeStyle = "#ff677c";
+            ctx.lineWidth = 1.5;
+            ctx.fill();
             ctx.stroke();
+            ctx.strokeStyle = "#ffc2ca";
+            ctx.lineWidth = Math.max(1.5, barrierHeight * .12);
+            ctx.beginPath();
+            ctx.moveTo(bounds.left + bounds.width * .12, barrierY);
+            ctx.lineTo(bounds.right - bounds.width * .12, barrierY);
+            ctx.stroke();
+            ctx.strokeStyle = "rgba(255, 94, 125, .85)";
+            ctx.lineWidth = 1;
+            for (let post = .2; post < 1; post += .2) {
+              ctx.beginPath();
+              ctx.moveTo(bounds.left + bounds.width * post, barrierTop);
+              ctx.lineTo(bounds.left + bounds.width * post, barrierTop + barrierHeight);
+              ctx.stroke();
+            }
           }
         } else {
           roundedRectPath(bounds.left, bounds.top, bounds.width, bounds.height, Math.max(2, bounds.height * .18));
@@ -581,12 +599,13 @@
     obstaclesAvoided = 0;
     currentPhase = 1;
     nextObstacleLane = 0;
+    obstaclePatternIndex = 0;
     consecutiveAvoidances = 0;
     comboToastRemaining = 0;
     comboAlert.hidden = true;
     scoreValue.textContent = "0000";
     lifeCount.textContent = String(lives);
-    avoidedCount.textContent = "0";
+    avoidedCount.textContent = `0 / ${levelTarget}`;
     hudStatus.textContent = "PHASE 1 // PATTERN ACTIVE";
     spawnClock = 0;
     collisionAlertRemaining = 0;
@@ -594,8 +613,10 @@
     currentPhase = 1;
     updatePhaseDisplay();
     speed = getBaseSpeed();
+    window.clearTimeout(speedAnimationTimer);
     speedIndicator.classList.remove("is-boosting");
     updateSpeed();
+    updateLevelProgress();
     obstacles = [];
     spawnObstacle();
   }
@@ -603,12 +624,11 @@
   function getPhaseState() {
     if (obstaclesAvoided < 4) return { phase: 1, progress: obstaclesAvoided / 4 };
     if (obstaclesAvoided < 10) return { phase: 2, progress: (obstaclesAvoided - 4) / 6 };
-    const laterAvoidances = obstaclesAvoided - 10;
-    return { phase: 3 + Math.floor(laterAvoidances / 8), progress: (laterAvoidances % 8) / 8 };
+    return { phase: 3, progress: Math.min((obstaclesAvoided - 10) / (levelTarget - 10), 1) };
   }
 
   function getBaseSpeed() {
-    return difficulty === "relaxed" ? .00019 : difficulty === "expert" ? .00023 : .00021;
+    return difficulty === "relaxed" ? .0002 : difficulty === "expert" ? .00024 : .00022;
   }
 
   function getTargetSpeed() {
@@ -629,6 +649,15 @@
     phaseProgressBar.setAttribute("aria-valuenow", String(percent));
   }
 
+  function updateLevelProgress() {
+    const percent = Math.floor(obstaclesAvoided / levelTarget * 100);
+    const progressText = `${obstaclesAvoided} / ${levelTarget}`;
+    avoidedCount.textContent = progressText;
+    levelProgressValue.textContent = progressText;
+    levelProgressFill.style.width = `${percent}%`;
+    levelProgressBar.setAttribute("aria-valuenow", String(obstaclesAvoided));
+  }
+
   function updateSpeed() {
     const targetSpeed = getTargetSpeed();
     const speedIncreased = targetSpeed > speed + .0000000001;
@@ -638,28 +667,33 @@
     speedIndicator.classList.remove("is-boosting");
     void speedIndicator.offsetWidth;
     speedIndicator.classList.add("is-boosting");
+    window.clearTimeout(speedAnimationTimer);
+    speedAnimationTimer = window.setTimeout(() => speedIndicator.classList.remove("is-boosting"), 750);
   }
 
   function spawnObstacle() {
     obstacles.push({
       lane: nextObstacleLane,
-      kind: obstacleKinds[Math.floor(random(0, obstacleKinds.length))],
+      kind: obstaclePattern[obstaclePatternIndex % obstaclePattern.length],
       progress: 0
     });
     nextObstacleLane = 1 - nextObstacleLane;
+    obstaclePatternIndex += 1;
     const spacing = phaseSpacing[Math.min(currentPhase - 1, phaseSpacing.length - 1)];
     nextSpawnDelay = random(spacing.min, spacing.max);
   }
 
   function rewardAvoidance() {
-    score += 10;
-    scoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
     obstaclesAvoided += 1;
-    avoidedCount.textContent = String(obstaclesAvoided);
     consecutiveAvoidances += 1;
+    const comboBonus = consecutiveAvoidances >= 3 && consecutiveAvoidances % 3 === 0
+      ? consecutiveAvoidances / 3 * 5 : 0;
+    score += 10 + comboBonus;
+    scoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
+    updateLevelProgress();
     updatePhaseDisplay();
     if (consecutiveAvoidances >= 3 && consecutiveAvoidances % 3 === 0) {
-      comboAlert.textContent = `${consecutiveAvoidances}X COMBO!`;
+      comboAlert.textContent = `${consecutiveAvoidances}X COMBO! +${comboBonus} PTS`;
       comboAlert.hidden = false;
       comboAlert.classList.remove("is-playing");
       void comboAlert.offsetWidth;
@@ -667,6 +701,7 @@
       comboToastRemaining = 1500;
     }
     playTone(740, .18, "sine", .06);
+    if (obstaclesAvoided >= levelTarget) finishGame(true);
   }
 
   function registerCollision() {
@@ -687,11 +722,18 @@
     playTone(100, .45, "triangle", .08);
   }
 
-  function finishGame() {
+  function finishGame(levelCleared) {
     if (state !== "playing") return;
     state = "over";
+    obstacles = [];
     challengeAlert.hidden = true;
     comboAlert.hidden = true;
+    document.getElementById("game-over-kicker").textContent = levelCleared
+      ? "LEVEL 1 // CHALLENGE COMPLETE" : "SIGNAL LOST // RUN COMPLETE";
+    document.getElementById("game-over-title").textContent = levelCleared ? "LEVEL 1" : "RUN";
+    document.getElementById("game-over-emphasis").textContent = levelCleared ? "CLEARED" : "ENDED";
+    document.getElementById("game-over-summary").textContent = levelCleared
+      ? `${obstaclesAvoided} obstacles avoided — final score` : "Final score";
     document.getElementById("final-score").textContent = `${Math.floor(score)} pts`;
     gameOverLayer.hidden = false;
     playTone(100, .45, "triangle", .08);
@@ -703,6 +745,8 @@
     score = 0;
     scorePanel.hidden = true;
     speedIndicator.hidden = true;
+    window.clearTimeout(speedAnimationTimer);
+    speedIndicator.classList.remove("is-boosting");
     challengeAlert.hidden = true;
     collisionAlertRemaining = 0;
     comboAlert.hidden = true;
@@ -817,11 +861,15 @@
         collided = true;
         continue;
       }
-      if (obstacle.progress > 1.12) rewardAvoidance();
-      else remainingObstacles.push(obstacle);
+      if (obstacle.progress > 1.12) {
+        rewardAvoidance();
+        if (state !== "playing") break;
+      } else {
+        remainingObstacles.push(obstacle);
+      }
     }
-    obstacles = remainingObstacles;
-    if (collided) {
+    obstacles = state === "playing" ? remainingObstacles : [];
+    if (collided && state === "playing") {
       registerCollision();
       if (lives === 0) finishGame();
     }
