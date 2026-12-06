@@ -187,15 +187,24 @@ kbd {
 .game-hud { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .game-hud[hidden], [hidden] { display: none !important; }
 .hud-top { position: absolute; top: 30px; left: 4.2vw; right: 4.2vw; display: flex; justify-content: space-between; align-items: center; }
-.hud-chip { display: flex; align-items: baseline; gap: 8px; }
 .hud-label, .hud-center, .hud-exit { font: 600 9px var(--font-display); letter-spacing: .15em; color: rgba(207, 231, 255, .7); }
-.hud-chip strong { color: white; font: 700 22px var(--font-display); text-shadow: 0 0 14px var(--cyan); }
-.hud-chip small { color: var(--cyan); font: 600 10px var(--font-display); }
 .hud-center { display: flex; align-items: center; gap: 9px; }
 .hud-exit { pointer-events: auto; padding: 9px 11px; border: 1px solid rgba(160, 193, 245, .3); background: rgba(10, 15, 33, .6); cursor: pointer; }
 .hud-exit span { margin-left: 5px; color: var(--cyan); }
-.lives-chip { gap: 7px; }
-.lives-chip strong { color: #ff8296; text-shadow: 0 0 12px rgba(255, 76, 110, .55); }
+.score-panel {
+  position: absolute; top: 72px; right: 4.2vw; display: grid; grid-template-columns: repeat(2, minmax(100px, 1fr));
+  gap: 13px 20px; min-width: 250px; padding: 15px 18px;
+  border: 1px solid rgba(120, 139, 255, .36); background: linear-gradient(135deg, rgba(10, 15, 38, .88), rgba(31, 19, 58, .86));
+  box-shadow: 0 0 22px rgba(90, 92, 255, .15), inset 0 0 18px rgba(113, 88, 255, .08);
+  backdrop-filter: blur(9px);
+}
+.score-panel[hidden] { display: none; }
+.score-metric { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.score-metric .hud-label { color: rgba(190, 210, 245, .65); font-size: 8px; white-space: nowrap; }
+.score-metric strong { color: #f3fbff; font: 700 17px var(--font-display); text-shadow: 0 0 12px rgba(102, 250, 255, .7); }
+.score-metric small { color: var(--cyan); font: 600 8px var(--font-display); }
+.score-metric.lives-chip strong { color: #ff8296; text-shadow: 0 0 12px rgba(255, 76, 110, .55); }
+#phase-value { color: #c9a7ff; font-size: 11px; text-shadow: 0 0 12px rgba(167, 107, 255, .7); white-space: nowrap; }
 .challenge-alert {
   position: absolute; z-index: 1; top: 23%; left: 50%; display: flex; flex-direction: column; align-items: center;
   min-width: 190px; padding: 11px 20px; border: 1px solid currentColor;
@@ -352,8 +361,14 @@ kbd {
   .utility-icon { font-size: 12px; }
   .bottom-meta { left: 6vw; right: 6vw; bottom: 22px; font-size: 7px; }
   .key-hint { font-size: 8px; }
-  .hud-top { top: 20px; left: 6vw; right: 6vw; }
-  .hud-center { display: none; }
+  .hud-top { top: 15px; left: 6vw; right: 6vw; }
+  .hud-center { max-width: 58vw; font-size: 7px; }
+  .hud-exit { padding: 7px 8px; font-size: 7px; }
+  .score-panel { top: 59px; right: 6vw; min-width: 205px; grid-template-columns: repeat(2, minmax(82px, 1fr)); gap: 9px 12px; padding: 11px 12px; }
+  .score-metric { gap: 5px; }
+  .score-metric .hud-label { font-size: 7px; }
+  .score-metric strong { font-size: 14px; }
+  #phase-value { font-size: 9px; }
   .orientation-panel { top: 6%; padding: 9px 12px; }
   .orientation-panel p { margin: 7px 0; font-size: 16px; }
   .orientation-panel .tutorial-message { font-size: 13px; }

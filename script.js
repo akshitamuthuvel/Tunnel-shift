@@ -7,10 +7,11 @@
   const intro = document.getElementById("intro-screen");
   const startButton = document.getElementById("start-button");
   const hud = document.getElementById("game-hud");
-  const scoreChip = document.getElementById("score-chip");
+  const scorePanel = document.getElementById("score-panel");
   const scoreValue = document.getElementById("score-value");
-  const livesChip = document.getElementById("lives-chip");
   const lifeCount = document.getElementById("life-count");
+  const avoidedCount = document.getElementById("avoided-count");
+  const phaseValue = document.getElementById("phase-value");
   const hudStatus = document.getElementById("hud-status");
   const challengeAlert = document.getElementById("challenge-alert");
   const challengeAlertText = document.getElementById("challenge-alert-text");
@@ -31,14 +32,12 @@
   const gameOverLayer = document.getElementById("game-over-layer");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const random = (min, max) => min + Math.random() * (max - min);
-  const obstacleSequenceSpeed = .00011;
-  const obstacleSequence = [
-    { lane: 0, kind: "block" },
-    { lane: 1, kind: "cube" },
-    { lane: 0, kind: "barrier" },
-    { lane: 1, kind: "block" },
-    { lane: 0, kind: "cube" },
-    { lane: 1, kind: "barrier" }
+  const obstacleKinds = ["block", "cube", "barrier"];
+  // Keep the alternating hazards separated by a safe lane-switch window at the speed cap.
+  const phaseSpacing = [
+    { min: 2050, max: 2450 },
+    { min: 1750, max: 2100 },
+    { min: 1400, max: 1750 }
   ];
 
   let width = 0;
@@ -56,8 +55,11 @@
   let lives = 3;
   let speed = 0.00026;
   let spawnClock = 0;
-  let challengeResultRemaining = 0;
-  let sequenceIndex = 0;
+  let obstaclesAvoided = 0;
+  let nextObstacleLane = 0;
+  let nextSpawnDelay = 0;
+  let collisionAlertRemaining = 0;
+  let currentPhase = 1;
   let consecutiveAvoidances = 0;
   let comboToastRemaining = 0;
   let obstacles = [];
@@ -108,16 +110,16 @@
     const centerY = height * .48;
     const minSide = Math.min(width, height);
     const bg = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, Math.max(width, height) * .75);
-    bg.addColorStop(0, "#121631");
-    bg.addColorStop(.38, "#0b1024");
+    bg.addColorStop(0, "#17142f");
+    bg.addColorStop(.38, "#0c1028");
     bg.addColorStop(1, "#060611");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
 
     const glow = ctx.createRadialGradient(centerX, centerY, minSide * .02, centerX, centerY, minSide * .72);
-    glow.addColorStop(0, "rgba(54, 59, 160, .11)");
+    glow.addColorStop(0, "rgba(100, 67, 195, .14)");
     glow.addColorStop(.48, "rgba(15, 138, 187, .08)");
-    glow.addColorStop(1, "rgba(193, 46, 206, .02)");
+    glow.addColorStop(1, "rgba(193, 46, 206, .04)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
 
@@ -150,9 +152,7 @@
     const maxH = Math.min(height * .85, minSide * 1.02);
     const aspect = maxW / maxH;
     const count = 15;
-    const tunnelSpeed = state === "playing" ? speed
-      : state === "challenge" || state === "result" ? obstacleSequenceSpeed
-      : state === "tutorial" ? .000035 : .00017;
+    const tunnelSpeed = state === "playing" ? speed : state === "tutorial" ? .000035 : .00017;
     const phase = (elapsed * tunnelSpeed) % 1;
     for (let i = count - 1; i >= 0; i--) {
       const z = ((i / count + phase) % 1);
@@ -178,10 +178,10 @@
     }
     ctx.shadowBlur = 0;
 
-    const streakCount = state === "playing" ? 22 : state === "challenge" ? 8 : state === "tutorial" ? 3 : 13;
+    const streakCount = state === "playing" ? 22 : state === "tutorial" ? 3 : 13;
     for (let i = 0; i < streakCount; i++) {
       const angle = (i / streakCount) * Math.PI * 2;
-      const speedFactor = state === "playing" ? 1.7 : state === "challenge" ? .45 : state === "tutorial" ? .12 : .75;
+      const speedFactor = state === "playing" ? 1.7 : state === "tutorial" ? .12 : .75;
       const progress = ((elapsed * speedFactor * .00042 + i * .137) % 1);
       const start = minSide * (.12 + progress * .07);
       const end = start + 10 + progress * (state === "playing" ? 140 : 75);
@@ -200,9 +200,9 @@
       ctx.stroke();
     }
 
-    if (state === "tutorial" || state === "challenge" || state === "playing") {
+    if (state === "tutorial" || state === "playing") {
       drawLaneGuides(centerX, centerY, minSide);
-      if (state === "challenge" || state === "playing") drawObstacles(centerX, centerY, minSide);
+      if (state === "playing") drawObstacles(centerX, centerY, minSide);
       drawPlayer(centerX, minSide);
     }
     ctx.globalAlpha = 1;
@@ -223,7 +223,7 @@
     ctx.shadowBlur = 12;
 
     for (const boundary of [-.5, 0, .5]) {
-      const laneGlow = boundary > 0 ? "190, 133, 255" : "80, 227, 255";
+      const laneGlow = "80, 227, 255";
       const gradient = ctx.createLinearGradient(0, horizonY, 0, foregroundY);
       gradient.addColorStop(0, `rgba(${laneGlow}, .05)`);
       gradient.addColorStop(.52, boundary === 0 ? "rgba(118, 205, 255, .3)" : `rgba(${laneGlow}, .25)`);
@@ -482,7 +482,7 @@
   }
 
   function requestLaneChange(direction) {
-    if ((state !== "tutorial" && state !== "challenge" && state !== "playing") || laneTransition) return;
+    if ((state !== "tutorial" && state !== "playing") || laneTransition) return;
     const destination = Math.max(0, Math.min(1, lane + direction));
     if (destination === lane) return;
 
@@ -544,9 +544,9 @@
       hud.hidden = false;
       gameOverLayer.hidden = true;
       scoreValue.textContent = "0000";
-      scoreChip.hidden = true;
-      livesChip.hidden = true;
+      scorePanel.hidden = true;
       challengeAlert.hidden = true;
+      collisionAlertRemaining = 0;
       comboAlert.hidden = true;
       shell.classList.remove("is-hit");
       hudStatus.textContent = "TWO-LANE FLIGHT TUTORIAL";
@@ -563,42 +563,58 @@
 
   function beginRun() {
     if (state !== "tutorial" || !laneOneReturned || laneTransition) return;
-    state = "challenge";
+    state = "playing";
     orientationPanel.hidden = true;
     tutorialLanes.hidden = true;
-    scoreChip.hidden = false;
-    livesChip.hidden = false;
-    hudStatus.textContent = "FIRST OBSTACLE // LANE 1";
+    scorePanel.hidden = false;
     score = 0;
     lives = 3;
-    sequenceIndex = 0;
+    obstaclesAvoided = 0;
+    currentPhase = 1;
+    nextObstacleLane = 0;
     consecutiveAvoidances = 0;
     comboToastRemaining = 0;
     comboAlert.hidden = true;
     scoreValue.textContent = "0000";
     lifeCount.textContent = String(lives);
+    avoidedCount.textContent = "0";
+    phaseValue.textContent = "PHASE 1";
+    hudStatus.textContent = "PHASE 1 // PATTERN ACTIVE";
     spawnClock = 0;
-    speed = obstacleSequenceSpeed;
-    launchSequenceObstacle();
+    collisionAlertRemaining = 0;
+    challengeAlert.hidden = true;
+    speed = difficulty === "relaxed" ? .00022 : difficulty === "expert" ? .00026 : .00024;
+    obstacles = [];
+    spawnObstacle();
   }
 
-  function launchSequenceObstacle() {
-    const next = obstacleSequence[sequenceIndex];
-    if (!next) return;
-    state = "challenge";
-    obstacles = [{ ...next, progress: 0 }];
-    speed = obstacleSequenceSpeed;
-    hudStatus.textContent = `OBSTACLE ${sequenceIndex + 1} / ${obstacleSequence.length} // LANE ${next.lane + 1}`;
-    challengeAlertText.textContent = "OBSTACLE AHEAD!";
-    challengeAlert.className = "challenge-alert is-warning";
-    challengeReward.hidden = true;
-    challengeAlert.hidden = false;
+  function getPhase() {
+    return obstaclesAvoided < 4 ? 1 : obstaclesAvoided < 10 ? 2 : 3;
+  }
+
+  function spawnObstacle() {
+    obstacles.push({
+      lane: nextObstacleLane,
+      kind: obstacleKinds[Math.floor(random(0, obstacleKinds.length))],
+      progress: 0
+    });
+    nextObstacleLane = 1 - nextObstacleLane;
+    const spacing = phaseSpacing[currentPhase - 1];
+    nextSpawnDelay = random(spacing.min, spacing.max);
   }
 
   function rewardAvoidance() {
     score += 10;
-    scoreValue.textContent = String(score).padStart(4, "0");
+    scoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
+    obstaclesAvoided += 1;
+    avoidedCount.textContent = String(obstaclesAvoided);
     consecutiveAvoidances += 1;
+    const phase = getPhase();
+    if (phase !== currentPhase) {
+      currentPhase = phase;
+      phaseValue.textContent = `PHASE ${currentPhase}`;
+      hudStatus.textContent = `PHASE ${currentPhase} // OBSTACLES CLOSER`;
+    }
     if (consecutiveAvoidances >= 3 && consecutiveAvoidances % 3 === 0) {
       comboAlert.textContent = `${consecutiveAvoidances}X COMBO!`;
       comboAlert.hidden = false;
@@ -608,22 +624,6 @@
       comboToastRemaining = 1500;
     }
     playTone(740, .18, "sine", .06);
-  }
-
-  function resolveSequenceObstacle(avoided) {
-    if (state !== "challenge") return;
-    obstacles = [];
-    if (avoided) {
-      rewardAvoidance();
-      challengeAlertText.textContent = "OBSTACLE AVOIDED!";
-      challengeAlert.className = "challenge-alert is-success";
-      challengeReward.hidden = false;
-    } else {
-      registerCollision();
-    }
-    sequenceIndex += 1;
-    challengeResultRemaining = 1200;
-    state = "result";
   }
 
   function registerCollision() {
@@ -636,13 +636,11 @@
     challengeAlert.className = "challenge-alert is-collision";
     challengeReward.hidden = true;
     challengeAlert.hidden = false;
+    collisionAlertRemaining = 1050;
     shell.classList.remove("is-hit");
     void shell.offsetWidth;
     shell.classList.add("is-hit");
     window.setTimeout(() => shell.classList.remove("is-hit"), 450);
-    challengeResultRemaining = 1300;
-    state = "result";
-    obstacles = [];
     playTone(100, .45, "triangle", .08);
   }
 
@@ -660,7 +658,9 @@
     state = "intro";
     obstacles = [];
     score = 0;
+    scorePanel.hidden = true;
     challengeAlert.hidden = true;
+    collisionAlertRemaining = 0;
     comboAlert.hidden = true;
     shell.classList.remove("is-hit");
     shell.classList.remove("is-entering", "is-playing");
@@ -746,66 +746,42 @@
       }
     }
 
-    if (state === "challenge") {
-      speed = obstacleSequenceSpeed;
-      const obstacle = obstacles[0];
-      if (!obstacle) return;
-      obstacle.progress += dt * speed * 2.15;
-      const centerX = width * .5;
-      const centerY = height * .48;
-      const minSide = Math.min(width, height);
-      if (boundsOverlap(getObstacleBounds(obstacle, centerX, centerY, minSide), getPlayerBounds(centerX, minSide))) {
-        resolveSequenceObstacle(false);
-      } else if (obstacle.progress > 1.12) {
-        resolveSequenceObstacle(Math.round(visualLane) !== obstacle.lane);
-      }
-      return;
-    }
-
-    if (state === "result") {
-      challengeResultRemaining -= dt;
-      if (challengeResultRemaining <= 0) {
-        if (lives === 0) {
-          state = "playing";
-          finishGame();
-          return;
-        }
-        if (sequenceIndex < obstacleSequence.length) {
-          launchSequenceObstacle();
-        } else {
-          state = "playing";
-          hudStatus.textContent = "TUNNEL RUN IN PROGRESS";
-          challengeAlert.hidden = true;
-          spawnClock = 0;
-        }
-      }
-      return;
+    if (collisionAlertRemaining > 0) {
+      collisionAlertRemaining -= dt;
+      if (collisionAlertRemaining <= 0) challengeAlert.hidden = true;
     }
 
     if (state !== "playing") return;
-    const intensity = difficulty === "relaxed" ? .0002 : difficulty === "expert" ? .00035 : .00026;
-    speed = Math.min(intensity + score * .000000012, intensity * 2.2);
+    const intensity = difficulty === "relaxed" ? .00022 : difficulty === "expert" ? .00026 : .00024;
+    speed = Math.min(intensity + (currentPhase - 1) * .000015 + Math.floor(score / 2500) * .000002, .00032);
     score += dt * speed * 17;
     scoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
     velocityReadout.textContent = `${(1 + score / 2400).toFixed(2)} C`;
     spawnClock += dt;
-    if (spawnClock > 1150) {
+    if (spawnClock >= nextSpawnDelay) {
       spawnClock = 0;
-      obstacles.push({ lane: Math.floor(random(0, 2)), progress: 0 });
+      spawnObstacle();
     }
     const centerX = width * .5;
     const centerY = height * .48;
     const minSide = Math.min(width, height);
     const playerBounds = getPlayerBounds(centerX, minSide);
+    const remainingObstacles = [];
+    let collided = false;
     for (const obstacle of obstacles) {
       obstacle.progress += dt * speed * 2.15;
       if (boundsOverlap(getObstacleBounds(obstacle, centerX, centerY, minSide), playerBounds)) {
-        registerCollision();
-        return;
+        collided = true;
+        continue;
       }
       if (obstacle.progress > 1.12) rewardAvoidance();
+      else remainingObstacles.push(obstacle);
     }
-    obstacles = obstacles.filter((obstacle) => obstacle.progress < 1.12);
+    obstacles = remainingObstacles;
+    if (collided) {
+      registerCollision();
+      if (lives === 0) finishGame();
+    }
   }
 
   function frame(now) {
@@ -837,7 +813,7 @@
       else if (state === "over") returnToTitle();
       return;
     }
-    if (state !== "playing" && state !== "tutorial" && state !== "challenge") return;
+    if (state !== "playing" && state !== "tutorial") return;
     if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
       event.preventDefault();
       requestLaneChange(-1);

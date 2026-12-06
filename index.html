@@ -55,11 +55,15 @@
 
       <section class="game-hud" id="game-hud" aria-live="polite" hidden>
         <div class="hud-top">
-          <div class="hud-chip" id="score-chip"><span class="hud-label">SCORE</span><strong id="score-value">0000</strong><small>PTS</small></div>
           <div class="hud-center"><span class="live-dot"></span><span id="hud-status">TWO-LANE FLIGHT TUTORIAL</span></div>
-          <div class="hud-chip lives-chip" id="lives-chip"><span class="hud-label">LIVES</span><strong id="life-count">3</strong></div>
           <button class="hud-exit" id="exit-game" type="button" aria-label="Return to title">ESC <span>EXIT</span></button>
         </div>
+        <aside class="score-panel" id="score-panel" aria-label="Run stats" hidden>
+          <div class="score-metric" id="score-chip"><span class="hud-label">SCORE</span><strong id="score-value">0000</strong><small>PTS</small></div>
+          <div class="score-metric lives-chip" id="lives-chip"><span class="hud-label">LIVES</span><strong id="life-count">3</strong></div>
+          <div class="score-metric"><span class="hud-label">AVOIDED</span><strong id="avoided-count">0</strong></div>
+          <div class="score-metric"><span class="hud-label">PHASE</span><strong id="phase-value">PHASE 1</strong></div>
+        </aside>
         <div class="challenge-alert" id="challenge-alert" role="status" aria-live="polite" hidden>
           <span id="challenge-alert-text">OBSTACLE AHEAD!</span>
           <small id="challenge-reward" hidden>+10 POINTS</small>
