@@ -78,6 +78,12 @@
     "moving-barrier-reversing", "wide-block", "moving-barrier-slow", "barrier-pair",
     "moving-barrier-reversing", "energy-wall", "moving-barrier-slow", "tall-barrier"
   ];
+  const combinedChallengeObstaclePattern = [
+    "block", "moving-barrier-reversing", "cube", "barrier-pair",
+    "energy-wall", "moving-barrier-slow", "wide-block", "barrier",
+    "tall-barrier", "moving-barrier-reversing", "cube", "energy-wall",
+    "barrier-pair", "moving-barrier-slow", "block", "wide-block"
+  ];
   const particleTints = ["94, 238, 255", "168, 126, 255", "255, 112, 224"];
   const phaseSpacing = [
     { min: 2050, max: 2450 },
@@ -89,7 +95,9 @@
     { min: 1400, max: 1600 },
     { min: 1200, max: 1350 },
     { min: 1080, max: 1220 },
-    { min: 980, max: 1100 }
+    { min: 960, max: 1260 },
+    { min: 930, max: 1200 },
+    { min: 900, max: 1140 }
   ];
 
   let width = 0;
@@ -490,17 +498,17 @@
     ctx.save();
     ctx.shadowBlur = hazardZone.phase === "active" ? 22 : 12;
     if (hazardZone.phase === "active") {
-      ctx.shadowColor = "#ff4938";
+      ctx.shadowColor = "#ff8c35";
       roundedRectPath(zoneX - zoneWidth / 2, zoneY - zoneHeight / 2, zoneWidth, zoneHeight, 5);
-      ctx.fillStyle = `rgba(255, 53, 35, ${.34 + flash * .24})`;
-      ctx.strokeStyle = `rgba(255, ${120 + Math.floor(flash * 70)}, 54, .98)`;
+      ctx.fillStyle = `rgba(255, 115, 34, ${.34 + flash * .24})`;
+      ctx.strokeStyle = `rgba(255, ${158 + Math.floor(flash * 65)}, 62, .98)`;
       ctx.lineWidth = 2;
       ctx.fill();
       ctx.stroke();
       ctx.save();
       roundedRectPath(zoneX - zoneWidth / 2, zoneY - zoneHeight / 2, zoneWidth, zoneHeight, 5);
       ctx.clip();
-      ctx.strokeStyle = `rgba(255, 178, 72, ${.34 + flash * .3})`;
+      ctx.strokeStyle = `rgba(255, 213, 112, ${.34 + flash * .3})`;
       ctx.lineWidth = 3;
       for (let stripeX = zoneX - zoneWidth; stripeX < zoneX + zoneWidth; stripeX += 16) {
         ctx.beginPath();
@@ -532,7 +540,7 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = hazardZone.phase === "safe" ? "rgba(155, 255, 224, .78)" : "#fff0d4";
-    ctx.shadowColor = hazardZone.phase === "safe" ? "#57ffd0" : "#ff7439";
+    ctx.shadowColor = hazardZone.phase === "safe" ? "#57ffd0" : "#ff9b40";
     ctx.shadowBlur = 8;
     ctx.font = "700 7px Orbitron, sans-serif";
     ctx.fillText(
@@ -617,13 +625,13 @@
     const trailLength = Math.max(12, Math.min(36, bounds.width * .58));
     const trailEndX = bounds.x - obstacle.motionDirection * trailLength;
     const trailStart = ctx.createLinearGradient(trailEndX, bounds.y, bounds.x, bounds.y);
-    trailStart.addColorStop(0, "rgba(255, 119, 43, 0)");
-    trailStart.addColorStop(.55, "rgba(255, 136, 49, .34)");
-    trailStart.addColorStop(1, "rgba(255, 192, 87, .92)");
+    trailStart.addColorStop(0, "rgba(159, 83, 255, 0)");
+    trailStart.addColorStop(.55, "rgba(169, 102, 255, .36)");
+    trailStart.addColorStop(1, "rgba(222, 189, 255, .94)");
     ctx.save();
     ctx.strokeStyle = trailStart;
     ctx.lineCap = "round";
-    ctx.shadowColor = "#ff8c35";
+    ctx.shadowColor = "#a85cff";
     ctx.shadowBlur = 9;
     for (let streak = -1; streak <= 1; streak++) {
       ctx.globalAlpha = streak === 0 ? .9 : .5;
@@ -642,23 +650,27 @@
       if (obstacle.kind) {
         const bounds = getObstacleBounds(obstacle, centerX, centerY, minSide);
         const closeHazard = obstacle.progress >= .72;
-        const dangerColor = activeLevel === 2 ? closeHazard ? "#ff493d" : "#ff9f43" : "#ff304f";
+        const movingBarrier = isMovingBarrier(obstacle);
+        const combinedChallenge = activeLevel === 2 && currentPhase >= 5;
+        let dangerColor = "#ff304f";
+        if (activeLevel === 2) dangerColor = combinedChallenge || closeHazard ? "#ff493d" : "#ff9f43";
+        if (movingBarrier) dangerColor = "#b977ff";
         ctx.save();
         ctx.shadowColor = dangerColor;
         ctx.shadowBlur = 13 + obstacle.progress * 15;
-        if (isMovingBarrier(obstacle)) {
+        if (movingBarrier) {
           drawMovingBarrierTrail(obstacle, bounds, playerScale);
           const gradient = ctx.createLinearGradient(bounds.left, bounds.top, bounds.right, bounds.bottom);
-          gradient.addColorStop(0, "rgba(255, 120, 45, .68)");
-          gradient.addColorStop(.5, "rgba(255, 49, 39, .9)");
-          gradient.addColorStop(1, "rgba(255, 164, 56, .74)");
+          gradient.addColorStop(0, "rgba(129, 68, 213, .72)");
+          gradient.addColorStop(.5, "rgba(176, 102, 255, .92)");
+          gradient.addColorStop(1, "rgba(121, 62, 207, .76)");
           roundedRectPath(bounds.left, bounds.top, bounds.width, bounds.height, Math.max(3, bounds.height * .2));
           ctx.fillStyle = gradient;
-          ctx.strokeStyle = closeHazard ? "#ff4537" : "#ffab42";
+          ctx.strokeStyle = closeHazard ? "#d29aff" : "#a86bff";
           ctx.lineWidth = 2;
           ctx.fill();
           ctx.stroke();
-          ctx.strokeStyle = "rgba(255, 237, 191, .9)";
+          ctx.strokeStyle = "rgba(239, 218, 255, .94)";
           ctx.lineWidth = Math.max(1, playerScale * 1.4);
           ctx.beginPath();
           ctx.moveTo(bounds.left + bounds.width * .16, bounds.y);
@@ -666,7 +678,8 @@
           ctx.stroke();
         } else if (obstacle.kind === "cube") {
           const face = bounds.width * .66;
-          ctx.fillStyle = activeLevel === 2 && !closeHazard ? "rgba(255, 135, 47, .63)" : "rgba(255, 43, 68, .68)";
+          ctx.fillStyle = activeLevel === 2 && !combinedChallenge && !closeHazard
+            ? "rgba(255, 135, 47, .63)" : "rgba(255, 43, 68, .76)";
           ctx.strokeStyle = dangerColor;
           ctx.lineWidth = 1.5;
           ctx.fillRect(bounds.x - face / 2, bounds.y - face / 2, face, face);
@@ -726,7 +739,8 @@
             const barrierY = bounds.y + offset;
             const barrierTop = barrierY - barrierHeight / 2;
             roundedRectPath(bounds.left, barrierTop, bounds.width, barrierHeight, Math.max(2, barrierHeight * .14));
-            ctx.fillStyle = activeLevel === 2 ? "rgba(255, 94, 48, .42)" : "rgba(255, 40, 76, .35)";
+            ctx.fillStyle = activeLevel === 2 && !combinedChallenge
+              ? "rgba(255, 94, 48, .42)" : "rgba(255, 40, 76, .5)";
             ctx.strokeStyle = dangerColor;
             ctx.lineWidth = 1.5;
             ctx.fill();
@@ -748,7 +762,7 @@
           }
         } else {
           roundedRectPath(bounds.left, bounds.top, bounds.width, bounds.height, Math.max(2, bounds.height * .18));
-          ctx.fillStyle = activeLevel === 2 && obstacle.kind === "wide-block"
+          ctx.fillStyle = activeLevel === 2 && !combinedChallenge && obstacle.kind === "wide-block"
             ? "rgba(255, 91, 48, .78)" : "rgba(255, 42, 69, .78)";
           ctx.strokeStyle = dangerColor;
           ctx.lineWidth = 1.5;
@@ -817,8 +831,8 @@
         const nudge = Math.sin(elapsed * .025) * 2;
         ctx.save();
         ctx.globalAlpha = .72 + Math.sin(elapsed * .02) * .28;
-        ctx.fillStyle = "#ffd26a";
-        ctx.shadowColor = "#ff9d38";
+        ctx.fillStyle = "#e0c3ff";
+        ctx.shadowColor = "#a64cff";
         ctx.shadowBlur = 12;
         ctx.font = "900 12px Orbitron, sans-serif";
         ctx.fillText(obstacle.motionDirection > 0 ? "→" : "←", dangerX + nudge, arrowY);
@@ -1126,8 +1140,9 @@
   function getTargetSpeed() {
     const phaseState = getPhaseState();
     const fastSwitchPhase = activeLevel === 2 && phaseState.phase >= 4;
-    const phaseAcceleration = fastSwitchPhase ? .000011 : .000008;
-    const speedLimit = fastSwitchPhase ? .00036 : .00032;
+    const combinedChallenge = activeLevel === 2 && phaseState.phase >= 5;
+    const phaseAcceleration = combinedChallenge ? .000012 : fastSwitchPhase ? .000011 : .000008;
+    const speedLimit = combinedChallenge ? .00037 : fastSwitchPhase ? .00036 : .00032;
     return Math.min(getBaseSpeed() + ((phaseState.phase - 1 + phaseState.progress) * phaseAcceleration), speedLimit);
   }
 
@@ -1136,13 +1151,14 @@
     if (phaseState.phase !== currentPhase) {
       currentPhase = phaseState.phase;
       if (activeLevel === 2) {
+        const combinedChallenge = currentPhase >= 5;
         const fastSwitchPhase = currentPhase >= 4;
-        hudStatus.textContent = fastSwitchPhase
-          ? `FAST SWITCH // PHASE ${currentPhase}`
-          : `ADVANCED MODE // PHASE ${currentPhase}`;
-        challengeBanner.textContent = fastSwitchPhase
-          ? `FAST SWITCH // PHASE ${currentPhase}`
-          : "LEVEL 2 // ADVANCED MODE";
+        hudStatus.textContent = combinedChallenge
+          ? `COMBINED THREAT // PHASE ${currentPhase}`
+          : fastSwitchPhase ? `FAST SWITCH // PHASE ${currentPhase}` : `ADVANCED MODE // PHASE ${currentPhase}`;
+        challengeBanner.textContent = combinedChallenge
+          ? `COMBINED CHALLENGE // PHASE ${currentPhase}`
+          : fastSwitchPhase ? `FAST SWITCH // PHASE ${currentPhase}` : "LEVEL 2 // ADVANCED MODE";
       } else {
         hudStatus.textContent = `PHASE ${currentPhase} // OBSTACLES CLOSER`;
       }
@@ -1189,10 +1205,12 @@
   function spawnObstacle() {
     // Alternating one-lane hazards and the minimum gap preserve a switch window between impacts.
     const hazardLane = nextObstacleLane;
+    const combinedChallenge = activeLevel === 2 && currentPhase >= 5;
     const fastSwitchPhase = activeLevel === 2 && currentPhase >= 4;
-    const pattern = activeLevel === 2
-      ? fastSwitchPhase ? fastSwitchObstaclePattern : levelTwoObstaclePattern
-      : obstaclePattern;
+    let pattern = obstaclePattern;
+    if (combinedChallenge) pattern = combinedChallengeObstaclePattern;
+    else if (fastSwitchPhase) pattern = fastSwitchObstaclePattern;
+    else if (activeLevel === 2) pattern = levelTwoObstaclePattern;
     const obstacle = {
       lane: hazardLane,
       safeLane: 1 - hazardLane,
@@ -1689,6 +1707,7 @@
           <li><span class="instruction-key">ZONES</span><span>Watch the countdown, switch lanes before danger activates, and use the temporary safe periods.</span></li>
           <li><span class="instruction-key">COMBO</span><span>Successful avoids earn 10 points; 3 in a row earns 3× points and 5 earns 5×. A collision resets the streak.</span></li>
           <li><span class="instruction-key">FAST PHASE</span><span>Level 2 Phase 4 increases speed, closes obstacle gaps and adds moving barriers.</span></li>
+          <li><span class="instruction-key">COMBINED</span><span>Level 2 Phase 5 mixes static, moving and timed hazards; follow the cyan targets and warning markers.</span></li>
           <li><span class="instruction-key">DODGE</span><span>Switch before the obstacle reaches the player.</span></li>
           <li><span class="instruction-key">SURVIVE</span><span>The tunnel gets faster the farther you travel.</span></li>
         </ul>`;
