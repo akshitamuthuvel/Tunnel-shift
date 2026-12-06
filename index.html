@@ -55,14 +55,29 @@
 
       <section class="game-hud" id="game-hud" aria-live="polite" hidden>
         <div class="hud-top">
-          <div class="hud-chip"><span class="hud-label">DISTANCE</span><strong id="score-value">0000</strong><small>m</small></div>
-          <div class="hud-center"><span class="live-dot"></span> TUNNEL RUN IN PROGRESS</div>
+          <div class="hud-chip" id="score-chip"><span class="hud-label">DISTANCE</span><strong id="score-value">0000</strong><small>m</small></div>
+          <div class="hud-center"><span class="live-dot"></span><span id="hud-status">TWO-LANE FLIGHT TUTORIAL</span></div>
           <button class="hud-exit" id="exit-game" type="button" aria-label="Return to title">ESC <span>EXIT</span></button>
         </div>
         <div class="orientation-panel" id="orientation-panel" aria-live="polite">
           <span class="orientation-label"><i></i> SAFE FLIGHT // NO OBSTACLES</span>
           <p>Welcome, Pilot! Your journey begins now.</p>
+          <p class="tutorial-message">There are two lanes. Choose the safe lane to survive.</p>
           <span class="orientation-help">USE ← → OR A / D TO CHANGE LANES</span>
+          <button class="tutorial-continue" id="tutorial-continue" type="button" hidden>CONTINUE RUN <span>↗</span></button>
+        </div>
+        <div class="tutorial-lanes" id="tutorial-lanes" data-current-lane="0" aria-label="Two-lane tunnel layout">
+          <section class="tutorial-lane lane-one is-current" aria-label="Lane 1">
+            <h2>LANE 1</h2>
+            <span class="lane-state is-occupied"><i></i><span>OCCUPIED</span></span>
+          </section>
+          <section class="tutorial-lane lane-two" aria-label="Lane 2">
+            <h2>LANE 2</h2>
+            <span class="lane-state is-open"><i></i><span>OPEN SPACE</span></span>
+          </section>
+          <div class="tutorial-arrow" id="tutorial-arrow" aria-hidden="true">
+            <span id="tutorial-arrow-glyph">→</span><small>SHIFT</small>
+          </div>
         </div>
         <div class="lane-indicator" aria-label="Current lane">
           <span class="lane-tag active" data-lane="0">LANE 1</span>

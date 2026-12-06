@@ -7,9 +7,15 @@
   const intro = document.getElementById("intro-screen");
   const startButton = document.getElementById("start-button");
   const hud = document.getElementById("game-hud");
+  const scoreChip = document.getElementById("score-chip");
   const scoreValue = document.getElementById("score-value");
+  const hudStatus = document.getElementById("hud-status");
   const laneMarkers = Array.from(document.querySelectorAll(".lane-tag"));
   const orientationPanel = document.getElementById("orientation-panel");
+  const tutorialLanes = document.getElementById("tutorial-lanes");
+  const tutorialContinue = document.getElementById("tutorial-continue");
+  const tutorialArrowGlyph = document.getElementById("tutorial-arrow-glyph");
+  const laneStates = Array.from(document.querySelectorAll(".lane-state"));
   const velocityReadout = document.getElementById("velocity-readout");
   const modalLayer = document.getElementById("modal-layer");
   const modalTitle = document.getElementById("modal-title");
@@ -25,8 +31,7 @@
   let elapsed = 0;
   let state = "intro";
   let lane = 0;
-  let orientationRemaining = 0;
-  let orientationHideTimer = 0;
+  let laneTwoExplored = false;
   let score = 0;
   let speed = 0.00026;
   let spawnClock = 0;
@@ -120,7 +125,7 @@
     const maxH = Math.min(height * .85, minSide * 1.02);
     const aspect = maxW / maxH;
     const count = 15;
-    const phase = (elapsed * (state === "playing" ? speed : state === "orientation" ? .000075 : .00017)) % 1;
+    const phase = (elapsed * (state === "playing" ? speed : state === "tutorial" ? .000035 : .00017)) % 1;
     for (let i = count - 1; i >= 0; i--) {
       const z = ((i / count + phase) % 1);
       const depth = .035 + z * .965;
@@ -145,10 +150,10 @@
     }
     ctx.shadowBlur = 0;
 
-    const streakCount = state === "playing" ? 22 : state === "orientation" ? 5 : 13;
+    const streakCount = state === "playing" ? 22 : state === "tutorial" ? 3 : 13;
     for (let i = 0; i < streakCount; i++) {
       const angle = (i / streakCount) * Math.PI * 2;
-      const speedFactor = state === "playing" ? 1.7 : state === "orientation" ? .3 : .75;
+      const speedFactor = state === "playing" ? 1.7 : state === "tutorial" ? .12 : .75;
       const progress = ((elapsed * speedFactor * .00042 + i * .137) % 1);
       const start = minSide * (.12 + progress * .07);
       const end = start + 10 + progress * (state === "playing" ? 140 : 75);
@@ -167,7 +172,7 @@
       ctx.stroke();
     }
 
-    if (state === "orientation" || state === "playing") {
+    if (state === "tutorial" || state === "playing") {
       drawLaneGuides(centerX, centerY, minSide);
       if (state === "playing") drawObstacles(centerX, centerY, minSide);
       drawPlayer(centerX, minSide);
@@ -176,24 +181,25 @@
   }
 
   function laneX(index, y, centerX) {
-    const totalLaneWidth = Math.min(width * .36, 380) * (y / height);
+    const totalLaneWidth = Math.min(width * .64, 680) * (y / height);
     return centerX + (index === 0 ? -.25 : .25) * totalLaneWidth;
   }
 
   function drawLaneGuides(centerX, centerY, minSide) {
     const horizonY = centerY + height * .035;
     const foregroundY = height * .97;
-    const laneWidth = Math.min(width * .36, 380);
+    const laneWidth = Math.min(width * .64, 680);
     ctx.save();
     ctx.lineWidth = Math.max(1, minSide / 700);
     ctx.shadowColor = "#4deeff";
     ctx.shadowBlur = 12;
 
     for (const boundary of [-.5, 0, .5]) {
+      const laneGlow = boundary > 0 ? "190, 133, 255" : "80, 227, 255";
       const gradient = ctx.createLinearGradient(0, horizonY, 0, foregroundY);
-      gradient.addColorStop(0, "rgba(77, 228, 255, .05)");
-      gradient.addColorStop(.52, boundary === 0 ? "rgba(93, 239, 255, .3)" : "rgba(93, 206, 255, .2)");
-      gradient.addColorStop(1, boundary === 0 ? "rgba(96, 250, 255, .8)" : "rgba(93, 206, 255, .53)");
+      gradient.addColorStop(0, `rgba(${laneGlow}, .05)`);
+      gradient.addColorStop(.52, boundary === 0 ? "rgba(118, 205, 255, .3)" : `rgba(${laneGlow}, .25)`);
+      gradient.addColorStop(1, boundary === 0 ? "rgba(118, 205, 255, .8)" : `rgba(${laneGlow}, .67)`);
       ctx.strokeStyle = gradient;
       ctx.beginPath();
       ctx.moveTo(centerX + boundary * laneWidth * .12, horizonY);
@@ -201,7 +207,7 @@
       ctx.stroke();
     }
 
-    const rungPhase = (elapsed * (state === "orientation" ? .00006 : .00014)) % 1;
+    const rungPhase = (elapsed * (state === "tutorial" ? .000025 : .00014)) % 1;
     for (let index = 0; index < 6; index++) {
       const progress = (index / 6 + rungPhase) % 1;
       const perspective = progress * progress;
@@ -287,11 +293,26 @@
   function setLane(nextLane) {
     lane = Math.max(0, Math.min(1, nextLane));
     laneMarkers.forEach((marker, index) => marker.classList.toggle("active", index === lane));
+    tutorialLanes.dataset.currentLane = String(lane);
+    tutorialLanes.querySelectorAll(".tutorial-lane").forEach((marker, index) => {
+      marker.classList.toggle("is-current", index === lane);
+    });
+    laneStates.forEach((status, index) => {
+      const occupied = index === lane;
+      status.classList.toggle("is-occupied", occupied);
+      status.classList.toggle("is-open", !occupied);
+      status.querySelector("span").textContent = occupied ? "OCCUPIED" : "OPEN SPACE";
+    });
+    tutorialArrowGlyph.textContent = lane === 0 ? "→" : "←";
+    if (state === "tutorial" && lane === 1) {
+      laneTwoExplored = true;
+      tutorialContinue.hidden = false;
+    }
     playTone(440 + lane * 90, .055, "sine", .035);
   }
 
   function beginGame() {
-    if (state === "entering" || state === "orientation" || state === "playing") return;
+    if (state === "entering" || state === "tutorial" || state === "playing") return;
     state = "entering";
     gameOverLayer.hidden = true;
     shell.classList.add("is-entering");
@@ -299,11 +320,11 @@
     playTone(180, .35, "sawtooth", .05);
     window.setTimeout(() => {
       if (state !== "entering") return;
-      state = "orientation";
+      state = "tutorial";
       score = 0;
       lane = 0;
       spawnClock = 0;
-      orientationRemaining = 8000;
+      laneTwoExplored = false;
       obstacles = [];
       speed = difficulty === "relaxed" ? .0002 : difficulty === "expert" ? .00034 : .00026;
       shell.classList.remove("is-entering");
@@ -312,12 +333,27 @@
       hud.hidden = false;
       gameOverLayer.hidden = true;
       scoreValue.textContent = "0000";
+      scoreChip.hidden = true;
+      hudStatus.textContent = "TWO-LANE FLIGHT TUTORIAL";
       orientationPanel.hidden = false;
-      orientationPanel.classList.remove("is-dismissed");
-      window.clearTimeout(orientationHideTimer);
+      tutorialLanes.hidden = false;
+      tutorialContinue.hidden = true;
       setLane(0);
       lastTime = performance.now();
     }, reducedMotion ? 20 : 850);
+  }
+
+  function beginRun() {
+    if (state !== "tutorial" || !laneTwoExplored) return;
+    state = "playing";
+    orientationPanel.hidden = true;
+    tutorialLanes.hidden = true;
+    scoreChip.hidden = false;
+    hudStatus.textContent = "TUNNEL RUN IN PROGRESS";
+    score = 0;
+    scoreValue.textContent = "0000";
+    spawnClock = 0;
+    obstacles = [];
   }
 
   function finishGame() {
@@ -407,18 +443,6 @@
   }
 
   function updateGame(dt) {
-    if (state === "orientation") {
-      orientationRemaining -= dt;
-      if (orientationRemaining <= 0) {
-        state = "playing";
-        orientationPanel.classList.add("is-dismissed");
-        orientationHideTimer = window.setTimeout(() => {
-          orientationPanel.hidden = true;
-        }, reducedMotion ? 0 : 650);
-        spawnClock = 0;
-      }
-      return;
-    }
     if (state !== "playing") return;
     const intensity = difficulty === "relaxed" ? .0002 : difficulty === "expert" ? .00035 : .00026;
     speed = Math.min(intensity + score * .000000012, intensity * 2.2);
@@ -450,6 +474,7 @@
   }
 
   startButton.addEventListener("click", beginGame);
+  tutorialContinue.addEventListener("click", beginRun);
   document.getElementById("retry-button").addEventListener("click", beginGame);
   document.getElementById("return-title").addEventListener("click", returnToTitle);
   document.getElementById("exit-game").addEventListener("click", returnToTitle);
@@ -463,11 +488,11 @@
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       if (!modalLayer.hidden) closeModal();
-      else if (state === "playing" || state === "orientation") returnToTitle();
+      else if (state === "playing" || state === "tutorial") returnToTitle();
       else if (state === "over") returnToTitle();
       return;
     }
-    if (state !== "playing" && state !== "orientation") return;
+    if (state !== "playing" && state !== "tutorial") return;
     if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
       event.preventDefault();
       setLane(lane - 1);

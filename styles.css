@@ -195,18 +195,63 @@ kbd {
 .hud-exit { pointer-events: auto; padding: 9px 11px; border: 1px solid rgba(160, 193, 245, .3); background: rgba(10, 15, 33, .6); cursor: pointer; }
 .hud-exit span { margin-left: 5px; color: var(--cyan); }
 .orientation-panel {
-  position: absolute; top: 16%; left: 50%; min-width: min(390px, calc(100vw - 36px));
-  padding: 15px 24px 13px; transform: translateX(-50%);
+  position: absolute; z-index: 2; top: 13%; left: 50%; width: min(500px, calc(100vw - 36px));
+  padding: 12px 20px 14px; transform: translateX(-50%);
   border: 1px solid rgba(105, 235, 255, .31);
   background: linear-gradient(110deg, rgba(10, 24, 47, .77), rgba(17, 15, 49, .72));
   text-align: center; box-shadow: 0 0 25px rgba(40, 193, 255, .1), inset 0 0 18px rgba(71, 139, 255, .08);
-  transition: opacity .65s ease, transform .65s ease;
+  pointer-events: auto;
 }
-.orientation-panel.is-dismissed { opacity: 0; transform: translate(-50%, -10px); pointer-events: none; }
 .orientation-label, .orientation-help { display: block; color: rgba(189, 221, 255, .64); font: 600 8px var(--font-display); letter-spacing: .16em; }
 .orientation-label i { display: inline-block; width: 5px; height: 5px; margin: 0 7px 1px 0; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
 .orientation-panel p { margin: 9px 0; color: #effcff; font: 600 18px var(--font-body); letter-spacing: .035em; text-shadow: 0 0 12px rgba(90, 231, 255, .36); }
+.orientation-panel .tutorial-message { margin: 6px 0 8px; color: rgba(216, 232, 255, .8); font-size: 15px; }
 .orientation-help { font-size: 7px; color: rgba(164, 210, 243, .53); }
+.tutorial-continue {
+  display: block; margin: 12px auto 0; padding: 9px 17px;
+  border: 1px solid rgba(102, 250, 255, .72);
+  background: rgba(34, 157, 196, .14); color: #eaffff;
+  box-shadow: 0 0 16px rgba(49, 224, 255, .14), inset 0 0 12px rgba(58, 206, 255, .08);
+  cursor: pointer; font: 700 9px var(--font-display); letter-spacing: .14em;
+  transition: background .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.tutorial-continue:hover { transform: translateY(-2px); background: rgba(34, 157, 196, .28); box-shadow: 0 0 23px rgba(49, 224, 255, .26); }
+.tutorial-continue span { margin-left: 8px; color: var(--cyan); font-size: 14px; }
+.tutorial-lanes {
+  position: absolute; top: 30%; bottom: 12%; left: 50%; display: grid;
+  width: min(50.56vw, 537px); grid-template-columns: repeat(2, minmax(0, 1fr));
+  transform: translateX(-50%); pointer-events: none;
+}
+.tutorial-lane {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  border-top: 1px solid rgba(101, 218, 255, .22);
+  border-bottom: 1px solid rgba(101, 218, 255, .22);
+  background: linear-gradient(180deg, rgba(43, 149, 255, .025), rgba(43, 149, 255, .005));
+  transition: background .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+.tutorial-lane.lane-one { border-left: 1px solid rgba(80, 227, 255, .45); border-right: 1px solid rgba(80, 227, 255, .45); color: var(--cyan); }
+.tutorial-lane.lane-two { border-right: 1px solid rgba(185, 118, 255, .48); color: #c396ff; background: linear-gradient(180deg, rgba(149, 91, 255, .025), rgba(149, 91, 255, .005)); }
+.tutorial-lane.is-current { animation: lane-outline 2s ease-in-out infinite; }
+.tutorial-lane.lane-one.is-current { border-color: rgba(102, 250, 255, .95); background: linear-gradient(180deg, rgba(38, 199, 255, .13), rgba(38, 199, 255, .025)); box-shadow: inset 0 0 35px rgba(53, 225, 255, .12), 0 0 22px rgba(53, 225, 255, .2); }
+.tutorial-lane.lane-two.is-current { border-color: rgba(190, 133, 255, .95); background: linear-gradient(180deg, rgba(156, 100, 255, .15), rgba(156, 100, 255, .025)); box-shadow: inset 0 0 35px rgba(166, 112, 255, .13), 0 0 22px rgba(166, 112, 255, .2); }
+.tutorial-lane h2 { margin: 16px 0 0; color: inherit; font: 700 clamp(8px, 1vw, 11px) var(--font-display); letter-spacing: .16em; text-shadow: 0 0 12px currentColor; }
+.lane-state { position: absolute; top: 57%; display: flex; flex-direction: column; align-items: center; gap: 9px; color: rgba(206, 223, 246, .5); font: 600 7px var(--font-display); letter-spacing: .13em; }
+.lane-one .lane-state { color: rgba(113, 224, 255, .66); }
+.lane-two .lane-state { color: rgba(198, 155, 255, .7); }
+.lane-state i { width: 11px; height: 11px; border: 1px solid currentColor; border-radius: 50%; }
+.lane-state.is-occupied i { background: currentColor; box-shadow: 0 0 11px currentColor; animation: occupied-pulse 1.4s ease-in-out infinite; }
+.lane-state.is-open i { border-style: dashed; animation: open-orbit 4s linear infinite; }
+.tutorial-arrow {
+  position: absolute; z-index: 1; top: 58%; left: 50%; display: flex; flex-direction: column; align-items: center;
+  color: #edddff; text-shadow: 0 0 12px #b67cff; transform: translate(-50%, -50%);
+  animation: arrow-nudge .8s ease-in-out infinite alternate;
+}
+.tutorial-arrow span { font: 400 28px/1 var(--font-body); }
+.tutorial-arrow small { margin-top: 4px; font: 600 6px var(--font-display); letter-spacing: .1em; }
+@keyframes lane-outline { 50% { filter: brightness(1.34); } }
+@keyframes occupied-pulse { 50% { transform: scale(.72); opacity: .63; } }
+@keyframes open-orbit { to { transform: rotate(360deg); } }
+@keyframes arrow-nudge { to { margin-left: 5px; } }
 .lane-indicator { position: absolute; left: 50%; bottom: 32px; display: flex; gap: 9px; transform: translateX(-50%); }
 .lane-tag {
   min-width: 77px; padding: 7px 10px; border: 1px solid rgba(149, 187, 233, .25);
@@ -272,8 +317,13 @@ kbd {
   .key-hint { font-size: 8px; }
   .hud-top { top: 20px; left: 6vw; right: 6vw; }
   .hud-center { display: none; }
-  .orientation-panel { top: 14%; padding: 13px 15px 11px; }
-  .orientation-panel p { font-size: 16px; }
+  .orientation-panel { top: 12%; padding: 11px 12px; }
+  .orientation-panel p { margin: 7px 0; font-size: 16px; }
+  .orientation-panel .tutorial-message { font-size: 13px; }
+  .tutorial-lanes { top: 32%; bottom: 14%; width: min(50.56vw, 537px); }
+  .tutorial-lane h2 { margin-top: 12px; font-size: 7px; }
+  .lane-state { font-size: 6px; }
+  .tutorial-arrow span { font-size: 22px; }
   .lane-indicator { bottom: 28px; }
   .game-bottom-hint { display: none; }
   .modal-card { padding: 38px 25px 28px; }
