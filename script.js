@@ -8,6 +8,23 @@
   const startButton = document.getElementById("start-button");
   const hud = document.getElementById("game-hud");
   const scorePanel = document.getElementById("score-panel");
+  const infiniteHud = document.getElementById("infinite-hud");
+  const infiniteStageToast = document.getElementById("infinite-stage-toast");
+  const infiniteAchievement = document.getElementById("infinite-achievement");
+  const infiniteIntroLayer = document.getElementById("infinite-intro-layer");
+  const infiniteIntroBest = document.getElementById("infinite-intro-best");
+  const infiniteEnterButton = document.getElementById("infinite-enter-button");
+  const infiniteMenuButton = document.getElementById("infinite-menu-button");
+  const infiniteGameOverStats = document.getElementById("infinite-game-over-stats");
+  const infiniteRecordNotice = document.getElementById("infinite-record-notice");
+  const infiniteScoreValue = document.getElementById("infinite-score");
+  const infiniteObstaclesValue = document.getElementById("infinite-obstacles");
+  const infiniteSwitchesValue = document.getElementById("infinite-switches");
+  const infiniteTimeValue = document.getElementById("infinite-time");
+  const infiniteStageValue = document.getElementById("infinite-stage");
+  const infiniteBestValue = document.getElementById("infinite-best");
+  const infiniteLivesValue = document.getElementById("infinite-lives");
+  const victoryInfiniteButton = document.getElementById("victory-infinite-button");
   const gameVictoryLayer = document.getElementById("game-victory-layer");
   const victoryScoreDetails = document.getElementById("victory-score-details");
   const victoryViewScoreButton = document.getElementById("victory-view-score");
@@ -89,6 +106,13 @@
   const gameOverLayer = document.getElementById("game-over-layer");
   const levelTarget = 66;
   const progressStorageKey = "tunnelShift.progress";
+  const infiniteBestStorageKey = "tunnelShift.infiniteBest";
+  const infiniteAchievementMilestones = new Map([
+    [10, "BEGINNER SURVIVOR"],
+    [25, "TUNNEL EXPLORER"],
+    [50, "SPEED MASTER"],
+    [100, "ULTIMATE SURVIVOR"]
+  ]);
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const random = (min, max) => min + Math.random() * (max - min);
   const obstaclePattern = ["block", "cube", "barrier", "barrier-pair", "cube", "barrier", "block", "barrier-pair"];
@@ -113,7 +137,9 @@
   const laterLevelTwoPhaseSize = 4;
   const phase19Start = ultimateStart + ultimateTarget + laterLevelTwoPhaseCount * laterLevelTwoPhaseSize;
   const phase19Target = 8;
-  const levelTwoCompletionTarget = phase19Start + phase19Target;
+  const phase20Start = phase19Start + phase19Target;
+  const phase20Target = 8;
+  const levelTwoCompletionTarget = phase20Start + phase20Target;
   const ultimateSections = [
     {
       key: "static",
@@ -187,6 +213,55 @@
     "wide-block", "cube", "tall-barrier", "moving-barrier-reversing", "block", "barrier-pair"
   ];
   const phase19SpawnIntervals = [900, 860, 880, 820, 850, 800, 830, 780];
+  const phase20ObstaclePattern = [
+    "barrier-pair", "moving-barrier-reversing", "energy-wall", "wide-block",
+    "moving-barrier-slow", "tall-barrier", "moving-barrier-reversing", "energy-wall"
+  ];
+  const phase20SpawnIntervals = [850, 830, 810, 790, 820, 780, 800, 760];
+  const infiniteStaticPattern = ["barrier", "cube", "block", "tall-barrier"];
+  const infiniteMovingPattern = ["moving-barrier-slow", "barrier", "moving-barrier-reversing", "cube"];
+  const infiniteMixedPattern = [
+    "barrier", "moving-barrier-slow", "barrier-pair", "energy-wall",
+    "moving-barrier-reversing", "wide-block", "cube", "tall-barrier"
+  ];
+  const infiniteObstacleKinds = [
+    "barrier", "cube", "block", "tall-barrier", "wide-block", "barrier-pair",
+    "energy-wall", "moving-barrier-slow", "moving-barrier-reversing"
+  ];
+  const infiniteThemes = [
+    {
+      background: ["#09264c", "#081432"],
+      glow: ["rgba(33, 166, 255, .22)", "rgba(36, 221, 255, .12)"],
+      hues: [190, 211, 224, 202],
+      wallColors: ["#42cfff", "#50f4ff", "#507dff", "#83dcff"],
+      particleTints: ["70, 203, 255", "74, 236, 255", "88, 140, 255"],
+      streakColors: ["rgba(65, 225, 255, .58)", "rgba(69, 134, 255, .52)"]
+    },
+    {
+      background: ["#28104a", "#11163c"],
+      glow: ["rgba(179, 66, 255, .2)", "rgba(255, 68, 208, .12)"],
+      hues: [274, 302, 322, 250],
+      wallColors: ["#b56bff", "#ff5fd6", "#7d80ff", "#d179ff"],
+      particleTints: ["181, 91, 255", "255, 82, 212", "115, 128, 255"],
+      streakColors: ["rgba(183, 91, 255, .58)", "rgba(255, 81, 212, .52)"]
+    },
+    {
+      background: ["#371a24", "#1a1230"],
+      glow: ["rgba(255, 95, 55, .19)", "rgba(255, 54, 117, .12)"],
+      hues: [12, 340, 26, 355],
+      wallColors: ["#ff9149", "#ff4f63", "#ffc058", "#f06aa7"],
+      particleTints: ["255, 130, 62", "255, 73, 91", "255, 190, 82"],
+      streakColors: ["rgba(255, 125, 62, .59)", "rgba(255, 68, 105, .52)"]
+    }
+  ];
+  const infiniteGoldTheme = {
+    background: ["#49361a", "#231631"],
+    glow: ["rgba(255, 210, 78, .23)", "rgba(255, 142, 49, .15)"],
+    hues: [42, 28, 54, 340],
+    wallColors: ["#ffe36f", "#ffad45", "#ff77cd", "#77eaff"],
+    particleTints: ["255, 219, 94", "255, 145, 57", "255, 116, 218"],
+    streakColors: ["rgba(255, 222, 93, .6)", "rgba(255, 132, 59, .54)"]
+  };
   const particleTints = ["94, 238, 255", "168, 126, 255", "255, 112, 224"];
   const phaseSpacing = [
     { min: 2050, max: 2450 },
@@ -211,6 +286,8 @@
   let state = "intro";
   let activeLevel = 1;
   let levelTwoUnlocked = false;
+  let infiniteUnlocked = false;
+  let infiniteSurvival = false;
   let previousLevelOneScore = null;
   let previousLevelOneResult = null;
   let level2IntroRemaining = 0;
@@ -232,6 +309,13 @@
   let challengeAlertRemaining = 0;
   let currentPhase = 1;
   let consecutiveAvoidances = 0;
+  let infiniteSurvivalMs = 0;
+  let infiniteStage = 1;
+  let infiniteHighestCombo = 0;
+  let infiniteBestScore = 0;
+  let infiniteGoldenRemaining = 0;
+  let infiniteStageToastRemaining = 0;
+  const infiniteAchievementsShown = new Set();
   let comboToastRemaining = 0;
   let precisionScore = 0;
   let precisionTarget = null;
@@ -294,7 +378,8 @@
     const centerY = height * .48;
     const minSide = Math.min(width, height);
     const ultimateSectionIndex = getUltimateSectionIndex();
-    const ultimateTheme = ultimateSectionIndex >= 0 ? ultimateSections[ultimateSectionIndex] : null;
+    const infiniteTheme = infiniteSurvival || state === "infiniteReady" ? getInfiniteTheme() : null;
+    const tunnelTheme = infiniteTheme || (ultimateSectionIndex >= 0 ? ultimateSections[ultimateSectionIndex] : null);
     if (state === "completed") {
       drawCompletionBackground(now, dt);
       return;
@@ -302,15 +387,15 @@
     const bg = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, Math.max(width, height) * .75);
     const advanced = activeLevel === 2 && state !== "intro" && state !== "completed";
     const activeRun = state === "playing" || state === "level2Intro";
-    bg.addColorStop(0, ultimateTheme ? ultimateTheme.background[0] : advanced ? "#17123c" : "#17142f");
-    bg.addColorStop(.38, ultimateTheme ? ultimateTheme.background[1] : advanced ? "#101744" : "#0c1028");
+    bg.addColorStop(0, tunnelTheme ? tunnelTheme.background[0] : advanced ? "#17123c" : "#17142f");
+    bg.addColorStop(.38, tunnelTheme ? tunnelTheme.background[1] : advanced ? "#101744" : "#0c1028");
     bg.addColorStop(1, advanced ? "#09091c" : "#060611");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
 
     const glow = ctx.createRadialGradient(centerX, centerY, minSide * .02, centerX, centerY, minSide * .72);
-    glow.addColorStop(0, ultimateTheme ? ultimateTheme.glow[0] : "rgba(100, 67, 195, .14)");
-    glow.addColorStop(.48, ultimateTheme ? ultimateTheme.glow[1] : "rgba(15, 138, 187, .08)");
+    glow.addColorStop(0, tunnelTheme ? tunnelTheme.glow[0] : "rgba(100, 67, 195, .14)");
+    glow.addColorStop(.48, tunnelTheme ? tunnelTheme.glow[1] : "rgba(15, 138, 187, .08)");
     glow.addColorStop(1, "rgba(193, 46, 206, .04)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
@@ -326,13 +411,13 @@
     ctx.globalAlpha = 1;
 
     for (const particle of particles) {
-      const particleSpeed = .012 + (activeRun ? speed * (ultimateTheme ? 32 : 24) : 0);
+      const particleSpeed = .012 + (activeRun ? speed * (tunnelTheme ? 32 : 24) : 0);
       const drift = (now * particleSpeed * particle.depth + particle.phase * 30) % (height + 40);
       const pY = (particle.y + drift) % (height + 40) - 20;
       const pX = particle.x + Math.sin(now * .0007 + particle.phase) * 18;
       const alpha = (advanced ? .23 + .5 * particle.depth : .18 + .44 * particle.depth)
-        + (ultimateTheme ? .1 : 0);
-      const tints = ultimateTheme ? ultimateTheme.particleTints : particleTints;
+        + (tunnelTheme ? .1 : 0);
+      const tints = tunnelTheme ? tunnelTheme.particleTints : particleTints;
       const tint = tints[Math.floor((now * .001 + particle.phase) % tints.length)];
       ctx.fillStyle = `rgba(${tint}, ${alpha})`;
       ctx.shadowColor = `rgb(${tint})`;
@@ -350,7 +435,7 @@
     const count = advanced ? 19 : 15;
     const tunnelSpeed = activeRun ? speed : state === "tutorial" ? .000035 : .00017;
     const phase = (elapsed * tunnelSpeed) % 1;
-    const advancedHues = ultimateTheme ? ultimateTheme.hues : [190, 216, 267, 315];
+    const advancedHues = tunnelTheme ? tunnelTheme.hues : [190, 216, 267, 315];
     for (let i = count - 1; i >= 0; i--) {
       const z = ((i / count + phase) % 1);
       const depth = .035 + z * .965;
@@ -376,9 +461,9 @@
       }
     }
     ctx.shadowBlur = 0;
-    if (advanced) drawAdvancedTunnelEffects(centerX, centerY, minSide, now, maxW, maxH, tunnelInset, phase, ultimateTheme);
+    if (advanced) drawAdvancedTunnelEffects(centerX, centerY, minSide, now, maxW, maxH, tunnelInset, phase, tunnelTheme);
 
-    const streakCount = activeRun ? (advanced ? 34 + (ultimateTheme ? 10 : 0) : 22) : state === "tutorial" ? 3 : 13;
+    const streakCount = activeRun ? (advanced ? 34 + (tunnelTheme ? 10 : 0) : 22) : state === "tutorial" ? 3 : 13;
     const speedRatio = activeRun ? speed / .00021 : 1;
     const activeStreakCount = activeRun ? Math.min(46, streakCount + Math.floor(Math.max(0, speedRatio - 1) * 12)) : streakCount;
     for (let i = 0; i < activeStreakCount; i++) {
@@ -393,8 +478,8 @@
       const y2 = centerY + Math.sin(angle) * end;
       const streakGradient = ctx.createLinearGradient(x1, y1, x2, y2);
       streakGradient.addColorStop(0, "rgba(111, 240, 255, 0)");
-      streakGradient.addColorStop(1, ultimateTheme
-        ? ultimateTheme.streakColors[i % 4 === 0 ? 1 : 0]
+      streakGradient.addColorStop(1, tunnelTheme
+        ? tunnelTheme.streakColors[i % 4 === 0 ? 1 : 0]
         : i % 4 === 0 ? "rgba(250, 86, 223, .46)" : "rgba(85, 227, 255, .4)");
       ctx.strokeStyle = streakGradient;
       ctx.lineWidth = i % 3 === 0 ? 1.5 : .8;
@@ -404,7 +489,7 @@
       ctx.stroke();
     }
 
-    if (state === "tutorial" || state === "playing" || state === "level2Intro") {
+    if (state === "tutorial" || state === "playing" || state === "level2Intro" || state === "infiniteReady") {
       drawLaneGuides(centerX, centerY, minSide);
       if (state === "playing") {
         drawHazardZone(centerX, minSide, now);
@@ -415,8 +500,8 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawAdvancedTunnelEffects(centerX, centerY, minSide, now, maxW, maxH, tunnelInset, phase, ultimateTheme) {
-    const wallColors = ultimateTheme ? ultimateTheme.wallColors : ["#4deeff", "#438bff", "#aa77ff", "#ff5bd8"];
+  function drawAdvancedTunnelEffects(centerX, centerY, minSide, now, maxW, maxH, tunnelInset, phase, theme) {
+    const wallColors = theme ? theme.wallColors : ["#4deeff", "#438bff", "#aa77ff", "#ff5bd8"];
     ctx.save();
     for (const side of [-1, 1]) {
       for (let index = 0; index < 9; index++) {
@@ -1022,7 +1107,7 @@
   }
 
   function drawPlayer(centerX, minSide) {
-    const arriving = state === "level2Intro";
+    const arriving = state === "level2Intro" || state === "infiniteReady";
     const entranceProgress = arriving ? Math.min(playerEntranceProgress, 1) : 1;
     const entranceEase = entranceProgress * entranceProgress * (3 - 2 * entranceProgress);
     const playerY = height * (arriving ? .74 + .05 * entranceEase : .79);
@@ -1142,6 +1227,7 @@
     if (state === "playing") {
       successfulLaneSwitches += 1;
       updateUltimateHUD();
+      if (infiniteSurvival) updateInfiniteHUD();
       return;
     }
     if (state !== "tutorial") return;
@@ -1163,6 +1249,7 @@
     if (state === "entering" || state === "tutorial" || state === "playing") return;
     state = "entering";
     activeLevel = 1;
+    infiniteSurvival = false;
     targetSequences.clear();
     targetTracker.hidden = true;
     sequenceAlert.hidden = true;
@@ -1174,7 +1261,12 @@
     hazardZoneAlert.hidden = true;
     hazardZoneAlert.dataset.phase = "";
     shell.classList.remove("is-level-two");
+    shell.classList.remove("is-infinite", "is-infinite-arriving");
     level2IntroLayer.hidden = true;
+    infiniteIntroLayer.hidden = true;
+    infiniteHud.hidden = true;
+    infiniteStageToast.hidden = true;
+    infiniteAchievement.hidden = true;
     advancedModeLabel.hidden = true;
     gameOverLayer.hidden = true;
     levelCompleteLayer.hidden = true;
@@ -1300,7 +1392,11 @@
   }
 
   function getPhaseState() {
+    if (infiniteSurvival) return { phase: 21, progress: 0 };
     if (activeLevel === 2) {
+      if (obstaclesAvoided >= phase20Start) {
+        return { phase: 20, progress: Math.min((obstaclesAvoided - phase20Start) / phase20Target, 1) };
+      }
       if (obstaclesAvoided >= phase19Start) {
         return { phase: 19, progress: Math.min((obstaclesAvoided - phase19Start) / phase19Target, 1) };
       }
@@ -1335,6 +1431,78 @@
     };
   }
 
+  function getInfiniteTheme() {
+    if (infiniteGoldenRemaining > 0) return infiniteGoldTheme;
+    return infiniteThemes[infiniteStage <= 2 ? 0 : infiniteStage <= 4 ? 1 : 2];
+  }
+
+  function formatSurvivalTime(milliseconds) {
+    const totalSeconds = Math.floor(milliseconds / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    const hours = Math.floor(minutes / 60);
+    return hours > 0
+      ? `${String(hours).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+      : `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  }
+
+  function updateInfiniteHUD() {
+    infiniteScoreValue.textContent = String(Math.floor(score));
+    infiniteObstaclesValue.textContent = String(obstaclesAvoided);
+    infiniteSwitchesValue.textContent = String(successfulLaneSwitches);
+    infiniteTimeValue.textContent = formatSurvivalTime(infiniteSurvivalMs);
+    infiniteStageValue.textContent = `STAGE ${infiniteStage}`;
+    infiniteBestValue.textContent = String(infiniteBestScore);
+    infiniteLivesValue.textContent = String(lives);
+    infiniteIntroBest.textContent = String(infiniteBestScore);
+  }
+
+  function showInfiniteStageToast() {
+    infiniteStageToast.textContent = `STAGE ${infiniteStage} // ${infiniteStage <= 2
+      ? "STATIC BARRIER TEST"
+      : infiniteStage === 3 ? "MOVING HAZARDS" : infiniteStage === 4 ? "DUAL TARGETS"
+        : infiniteStage === 5 ? "DYNAMIC DANGER ZONES" : "ALL SYSTEMS HOSTILE"}`;
+    infiniteStageToast.hidden = false;
+    infiniteStageToast.classList.remove("is-playing");
+    void infiniteStageToast.offsetWidth;
+    infiniteStageToast.classList.add("is-playing");
+    infiniteStageToastRemaining = 1800;
+  }
+
+  function showInfiniteAchievement(label) {
+    infiniteAchievement.textContent = label;
+    infiniteAchievement.hidden = false;
+    infiniteAchievement.classList.remove("is-playing");
+    void infiniteAchievement.offsetWidth;
+    infiniteAchievement.classList.add("is-playing");
+    infiniteGoldenRemaining = 3200;
+    playTone(1040, .22, "sine", .055);
+  }
+
+  function advanceInfiniteSurvival(dt) {
+    infiniteSurvivalMs += dt;
+    infiniteGoldenRemaining = Math.max(0, infiniteGoldenRemaining - dt);
+    if (infiniteStageToastRemaining > 0) {
+      infiniteStageToastRemaining -= dt;
+      if (infiniteStageToastRemaining <= 0) {
+        infiniteStageToast.hidden = true;
+        infiniteStageToast.classList.remove("is-playing");
+      }
+    }
+
+    const nextStage = Math.floor(infiniteSurvivalMs / 30000) + 1;
+    if (nextStage !== infiniteStage) {
+      const previousStage = infiniteStage;
+      infiniteStage = nextStage;
+      if (infiniteStage === 4 && obstaclePatternIndex % 2 !== 0) obstaclePatternIndex += 1;
+      if (infiniteStage === 4) targetSequences.clear();
+      if (infiniteStage === 5 && previousStage < 5) nextHazardZoneAt = obstaclesAvoided;
+      updatePhaseDisplay();
+      showInfiniteStageToast();
+    }
+    updateInfiniteHUD();
+  }
+
   function getLevelOneBaseSpeed() {
     return difficulty === "relaxed" ? .0002 : difficulty === "expert" ? .00024 : .00022;
   }
@@ -1344,9 +1512,15 @@
   }
 
   function getTargetSpeed() {
+    if (infiniteSurvival) {
+      return Math.min(.00047, getBaseSpeed() + Math.min(infiniteSurvivalMs / 60000, 4) * .00005);
+    }
     const phaseState = getPhaseState();
     if (activeLevel === 2 && phaseState.phase === 19) {
       return .00039 + phaseState.progress * .000035;
+    }
+    if (activeLevel === 2 && phaseState.phase === 20) {
+      return .00041 + phaseState.progress * .00003;
     }
     if (activeLevel === 2 && phaseState.phase === 7) {
       return .00037 + phaseState.progress * .00004;
@@ -1359,19 +1533,31 @@
   }
 
   function updatePhaseDisplay() {
+    if (infiniteSurvival) {
+      currentPhase = 21;
+      hudStatus.textContent = "PHASE 21 // ENDLESS TUNNEL";
+      challengeBanner.textContent = `INFINITE SURVIVAL // STAGE ${infiniteStage}`;
+      phaseValue.textContent = "PHASE 21";
+      phaseProgressValue.textContent = "∞";
+      phaseProgressFill.style.width = "100%";
+      phaseProgressBar.setAttribute("aria-valuenow", "100");
+      updateUltimateHUD();
+      syncUltimateMusic();
+      return;
+    }
     const phaseState = getPhaseState();
     if (phaseState.phase !== currentPhase) {
       currentPhase = phaseState.phase;
       if (activeLevel === 2) {
         const ultimatePhase = currentPhase === 7;
-        const finalPhase = currentPhase === 19;
+        const finalPhase = currentPhase === 20;
         const precisionPhase = currentPhase === 6;
         const combinedChallenge = currentPhase >= 5;
         const fastSwitchPhase = currentPhase >= 4;
         hudStatus.textContent = ultimatePhase
           ? "ULTIMATE CHALLENGE // SECTION A"
           : finalPhase
-            ? "PHASE 19 // FINAL SURVIVAL TEST"
+            ? "PHASE 20 // FINAL SURVIVAL TEST"
           : currentPhase >= 8
             ? `SURVIVAL SEQUENCE // PHASE ${currentPhase}`
           : precisionPhase
@@ -1382,7 +1568,7 @@
         challengeBanner.textContent = ultimatePhase
           ? "ULTIMATE CHALLENGE – SURVIVE THE TUNNEL!"
           : finalPhase
-            ? "PHASE 19 // FINAL SURVIVAL TEST"
+            ? "PHASE 20 // FINAL SURVIVAL TEST"
           : currentPhase >= 8
             ? `LEVEL 2 // PHASE ${currentPhase}`
           : precisionPhase
@@ -1440,12 +1626,18 @@
     const hazardLane = nextObstacleLane;
     const ultimatePhase = activeLevel === 2 && currentPhase === 7;
     const ultimateSectionIndex = ultimatePhase ? getUltimateSectionIndex() : -1;
-    const finalPhase = activeLevel === 2 && currentPhase === 19;
+    const phase19 = activeLevel === 2 && currentPhase === 19;
+    const finalPhase = activeLevel === 2 && currentPhase === 20;
     const precisionPhase = activeLevel === 2 && currentPhase === 6;
     const combinedChallenge = activeLevel === 2 && currentPhase >= 5;
     const fastSwitchPhase = activeLevel === 2 && currentPhase >= 4;
     let pattern = obstaclePattern;
-    if (finalPhase) pattern = phase19ObstaclePattern;
+    if (infiniteSurvival) {
+      if (infiniteStage <= 2) pattern = infiniteStaticPattern;
+      else if (infiniteStage === 3) pattern = infiniteMovingPattern;
+      else pattern = infiniteMixedPattern;
+    } else if (finalPhase) pattern = phase20ObstaclePattern;
+    else if (phase19) pattern = phase19ObstaclePattern;
     else if (ultimatePhase) pattern = ultimateSections[ultimateSectionIndex].pattern;
     else if (precisionPhase) pattern = precisionObstaclePattern;
     else if (combinedChallenge) pattern = combinedChallengeObstaclePattern;
@@ -1454,10 +1646,12 @@
     const obstacle = {
       lane: hazardLane,
       safeLane: 1 - hazardLane,
-      kind: pattern[obstaclePatternIndex % pattern.length],
+      kind: infiniteSurvival && infiniteStage >= 7
+        ? infiniteObstacleKinds[Math.floor(random(0, infiniteObstacleKinds.length))]
+        : pattern[obstaclePatternIndex % pattern.length],
       progress: 0
     };
-    if (activeLevel === 2) {
+    if (activeLevel === 2 && (!infiniteSurvival || infiniteStage >= 4)) {
       obstacle.sequenceId = Math.floor(obstaclePatternIndex / 2);
       obstacle.sequenceStep = obstaclePatternIndex % 2 + 1;
       if (obstacle.sequenceStep === 1) {
@@ -1465,7 +1659,9 @@
       }
     }
     if (isMovingBarrier(obstacle)) {
-      const phaseSpeed = 1 + Math.min(currentPhase - 1, 8) * .04;
+      const phaseSpeed = infiniteSurvival
+        ? 1 + Math.min(infiniteStage - 1, 12) * .035
+        : 1 + Math.min(currentPhase - 1, 8) * .04;
       const startOffsets = [-.14, .1, .17, -.07];
       obstacle.lateralOffset = startOffsets[obstaclePatternIndex % startOffsets.length];
       obstacle.lateralAmplitude = .21;
@@ -1474,7 +1670,8 @@
         : obstaclePatternIndex % 2 === 0 ? 1 : -1;
       const fastMotionMultiplier = ultimatePhase
         ? 1.3 + ultimateSectionIndex * .08
-        : finalPhase ? 1.45 : fastSwitchPhase ? 1.18 : 1;
+        : infiniteSurvival ? Math.min(1.15 + infiniteStage * .04, 1.7)
+          : finalPhase ? 1.55 : phase19 ? 1.45 : fastSwitchPhase ? 1.18 : 1;
       obstacle.motionSpeed = (obstacle.kind === "moving-barrier-slow" ? .00016 : .00042)
         * phaseSpeed * fastMotionMultiplier;
       obstacle.directionChangeRemaining = 0;
@@ -1484,15 +1681,27 @@
     obstaclePatternIndex += 1;
     const spacingByLevel = activeLevel === 2 ? levelTwoSpacing : phaseSpacing;
     const spacing = spacingByLevel[Math.min(currentPhase - 1, spacingByLevel.length - 1)];
-    if (ultimatePhase) {
+    if (infiniteSurvival) {
+      const baseInterval = infiniteStage === 1 ? 2050
+        : infiniteStage === 2 ? 1650
+          : infiniteStage === 3 ? 1500
+            : infiniteStage === 4 ? 1370
+              : infiniteStage === 5 ? 1220
+                : infiniteStage === 6 ? 1100
+                  : Math.max(650, 1020 - (infiniteStage - 7) * 48);
+      nextSpawnDelay = random(baseInterval * .92, baseInterval * 1.08);
+    } else if (ultimatePhase) {
       const intervals = ultimateSections[ultimateSectionIndex].spawnIntervals;
       const interval = intervals[(obstaclePatternIndex - 1) % intervals.length];
       nextSpawnDelay = random(interval - 40, interval + 40);
     } else if (precisionPhase) {
       const interval = precisionSpawnIntervals[(obstaclePatternIndex - 1) % precisionSpawnIntervals.length];
       nextSpawnDelay = random(interval - 40, interval + 40);
-    } else if (finalPhase) {
+    } else if (phase19) {
       const interval = phase19SpawnIntervals[(obstaclePatternIndex - 1) % phase19SpawnIntervals.length];
+      nextSpawnDelay = random(interval - 35, interval + 35);
+    } else if (finalPhase) {
+      const interval = phase20SpawnIntervals[(obstaclePatternIndex - 1) % phase20SpawnIntervals.length];
       nextSpawnDelay = random(interval - 35, interval + 35);
     } else {
       nextSpawnDelay = random(spacing.min, spacing.max);
@@ -1573,7 +1782,7 @@
   }
 
   function updateHazardZone(dt) {
-    if (activeLevel !== 2 || state !== "playing") {
+    if (activeLevel !== 2 || state !== "playing" || (infiniteSurvival && infiniteStage < 5)) {
       hazardZone = null;
       hazardZoneAlert.hidden = true;
       return;
@@ -1606,7 +1815,7 @@
   }
 
   function updateTargetTracker() {
-    if (activeLevel !== 2 || state !== "playing") {
+    if (activeLevel !== 2 || state !== "playing" || (infiniteSurvival && infiniteStage < 4)) {
       targetTracker.hidden = true;
       targetTrackerKey = "";
       return;
@@ -1771,6 +1980,14 @@
   function rewardAvoidance(obstacle) {
     obstaclesAvoided += 1;
     consecutiveAvoidances += 1;
+    if (infiniteSurvival) {
+      infiniteHighestCombo = Math.max(infiniteHighestCombo, consecutiveAvoidances);
+      const achievement = infiniteAchievementMilestones.get(obstaclesAvoided);
+      if (achievement && !infiniteAchievementsShown.has(obstaclesAvoided)) {
+        infiniteAchievementsShown.add(obstaclesAvoided);
+        showInfiniteAchievement(`${obstaclesAvoided} // ${achievement}`);
+      }
+    }
     const comboMultiplier = consecutiveAvoidances >= 5 ? 5 : consecutiveAvoidances >= 3 ? 3 : 1;
     const avoidancePoints = 10 * comboMultiplier;
     const comboMilestone = consecutiveAvoidances === 3 || consecutiveAvoidances === 5;
@@ -1792,6 +2009,7 @@
     challengeAlertRemaining = 800;
     updateLevelProgress();
     updatePhaseDisplay();
+    if (infiniteSurvival) updateInfiniteHUD();
     if (sequenceBonus > 0) showTargetSequenceComplete();
     updateComboIndicator(consecutiveAvoidances, comboMultiplier, comboMilestone);
     if (comboMilestone) {
@@ -1804,12 +2022,13 @@
     }
     playTone(740, .18, "sine", .06);
     if (activeLevel === 1 && obstaclesAvoided >= levelTarget) completeLevelOne();
-    if (activeLevel === 2 && obstaclesAvoided >= levelTwoCompletionTarget) completeGame();
+    if (activeLevel === 2 && !infiniteSurvival && obstaclesAvoided >= levelTwoCompletionTarget) completeGame();
   }
 
   function registerCollision(message = "COLLISION!") {
     lives = Math.max(0, lives - 1);
     lifeCount.textContent = String(lives);
+    if (infiniteSurvival) updateInfiniteHUD();
     updateUltimateHUD();
     consecutiveAvoidances = 0;
     comboToastRemaining = 0;
@@ -1827,6 +2046,19 @@
     playTone(100, .45, "triangle", .08);
   }
 
+  function saveInfiniteBestScore() {
+    const finalScore = Math.floor(score);
+    if (finalScore <= infiniteBestScore) return;
+    infiniteBestScore = finalScore;
+    try {
+      window.localStorage.setItem(infiniteBestStorageKey, String(infiniteBestScore));
+    } catch (error) {
+      console.error("Unable to save the Infinite Survival record.", error);
+      infiniteRecordNotice.textContent = "The new record is shown, but could not be saved in this browser.";
+      infiniteRecordNotice.hidden = false;
+    }
+  }
+
   function finishGame() {
     if (state !== "playing") return;
     state = "over";
@@ -1840,26 +2072,43 @@
     hazardZone = null;
     hazardZoneAlert.hidden = true;
     hazardZoneAlert.dataset.phase = "";
-    const ultimateAttempt = activeLevel === 2 && currentPhase === 7;
-    const finalPhaseAttempt = activeLevel === 2 && currentPhase === 19;
-    document.getElementById("game-over-kicker").textContent = finalPhaseAttempt
-      ? "PHASE 19 // RUN COMPLETE"
-      : ultimateAttempt ? "ULTIMATE CHALLENGE // RUN COMPLETE" : "SIGNAL LOST // RUN COMPLETE";
-    document.getElementById("game-over-title").textContent = "RUN";
-    document.getElementById("game-over-emphasis").textContent =
-      ultimateAttempt || finalPhaseAttempt ? "INCOMPLETE" : "ENDED";
-    document.getElementById("game-over-summary").textContent = finalPhaseAttempt
-      ? `FINAL PHASE ${Math.max(0, obstaclesAvoided - phase19Start)} / ${phase19Target} // ${lives} LIVES`
-      : ultimateAttempt
-        ? `ULTIMATE ${Math.max(0, obstaclesAvoided - ultimateStart)} / ${ultimateTarget} // ${lives} LIVES // ${successfulLaneSwitches} SWITCHES`
-        : "Final score";
+    infiniteHud.hidden = true;
+    infiniteGameOverStats.hidden = !infiniteSurvival;
+    infiniteRecordNotice.hidden = true;
+    if (infiniteSurvival) {
+      saveInfiniteBestScore();
+      document.getElementById("game-over-kicker").textContent = "PHASE 21 // ENDLESS RUN COMPLETE";
+      document.getElementById("game-over-title").textContent = "INFINITE";
+      document.getElementById("game-over-emphasis").textContent = "SURVIVAL OVER";
+      document.getElementById("game-over-summary").textContent = `SURVIVED ${formatSurvivalTime(infiniteSurvivalMs)}`;
+      document.getElementById("infinite-final-obstacles").textContent = String(obstaclesAvoided);
+      document.getElementById("infinite-final-time").textContent = formatSurvivalTime(infiniteSurvivalMs);
+      document.getElementById("infinite-final-combo").textContent = String(infiniteHighestCombo);
+      document.getElementById("infinite-final-best").textContent = String(infiniteBestScore);
+      document.querySelector("#retry-button span:first-child").textContent = "PLAY AGAIN";
+    } else {
+      const ultimateAttempt = activeLevel === 2 && currentPhase === 7;
+      const finalPhaseAttempt = activeLevel === 2 && currentPhase === 20;
+      document.getElementById("game-over-kicker").textContent = finalPhaseAttempt
+        ? "PHASE 20 // RUN COMPLETE"
+        : ultimateAttempt ? "ULTIMATE CHALLENGE // RUN COMPLETE" : "SIGNAL LOST // RUN COMPLETE";
+      document.getElementById("game-over-title").textContent = "RUN";
+      document.getElementById("game-over-emphasis").textContent =
+        ultimateAttempt || finalPhaseAttempt ? "INCOMPLETE" : "ENDED";
+      document.getElementById("game-over-summary").textContent = finalPhaseAttempt
+        ? `FINAL PHASE ${Math.max(0, obstaclesAvoided - phase20Start)} / ${phase20Target} // ${lives} LIVES`
+        : ultimateAttempt
+          ? `ULTIMATE ${Math.max(0, obstaclesAvoided - ultimateStart)} / ${ultimateTarget} // ${lives} LIVES // ${successfulLaneSwitches} SWITCHES`
+          : "Final score";
+      document.querySelector("#retry-button span:first-child").textContent = "RUN IT BACK";
+    }
     document.getElementById("final-score").textContent = `${Math.floor(score)} pts`;
     gameOverLayer.hidden = false;
     playTone(100, .45, "triangle", .08);
   }
 
   function completeGame() {
-    if (state !== "playing" || activeLevel !== 2 || currentPhase !== 19
+    if (state !== "playing" || activeLevel !== 2 || currentPhase !== 20
       || obstaclesAvoided < levelTwoCompletionTarget) return;
     state = "completed";
     obstacles = [];
@@ -1874,6 +2123,11 @@
     levelCompleteLayer.hidden = true;
     hud.hidden = true;
     gameVictoryLayer.hidden = false;
+    infiniteUnlocked = true;
+    infiniteMenuButton.hidden = false;
+    victoryInfiniteButton.hidden = false;
+    document.querySelector("#victory-title span").textContent = "– PHASE 20 COMPLETED!";
+    document.querySelector(".game-victory-card .victory-kicker").textContent = "NEXUS ARCADE // PHASE 20 CLEARED";
     const levelOne = previousLevelOneResult || {
       score: previousLevelOneScore || 0,
       obstaclesAvoided: 0,
@@ -1897,7 +2151,7 @@
     document.getElementById("victory-level-two-score").textContent = String(levelTwo.score);
     document.getElementById("victory-obstacles").textContent = String(totalAvoided);
     document.getElementById("victory-switches").textContent = String(totalSwitches);
-    document.getElementById("victory-phases").textContent = "28 / 28";
+    document.getElementById("victory-phases").textContent = "29 / 29";
     document.getElementById("victory-lives").textContent = String(lives);
     document.getElementById("victory-completion").textContent = "100%";
     document.getElementById("victory-achievement").textContent = achievement;
@@ -1912,13 +2166,14 @@
     try {
       window.localStorage.setItem(progressStorageKey, JSON.stringify({
         level2Unlocked: true,
+        infiniteUnlocked: true,
         level1Result: levelOne,
         gameResult: {
           score: totalScore,
           obstaclesAvoided: totalAvoided,
           successfulLaneSwitches: totalSwitches,
           remainingLives: lives,
-          phasesCompleted: 28,
+          phasesCompleted: 29,
           completionPercentage: 100,
           completedAt: new Date().toISOString()
         }
@@ -1963,6 +2218,7 @@
     try {
       window.localStorage.setItem(progressStorageKey, JSON.stringify({
         level2Unlocked: true,
+        infiniteUnlocked,
         level1Result: levelOneResult
       }));
     } catch (error) {
@@ -1982,6 +2238,7 @@
   function beginLevelTwo() {
     if (!levelTwoUnlocked) return;
     activeLevel = 2;
+    infiniteSurvival = false;
     targetSequences.clear();
     targetTracker.hidden = true;
     sequenceAlert.hidden = true;
@@ -1999,6 +2256,10 @@
     gameOverLayer.hidden = true;
     levelCompleteLayer.hidden = true;
     gameVictoryLayer.hidden = true;
+    infiniteIntroLayer.hidden = true;
+    infiniteHud.hidden = true;
+    infiniteStageToast.hidden = true;
+    infiniteAchievement.hidden = true;
     level2IntroLayer.hidden = false;
     level2IntroLayer.classList.remove("is-arriving");
     void level2IntroLayer.offsetWidth;
@@ -2006,6 +2267,7 @@
     shell.classList.remove("is-entering");
     shell.classList.add("is-playing");
     shell.classList.add("is-level-two");
+    shell.classList.remove("is-infinite", "is-infinite-arriving");
     orientationPanel.hidden = true;
     tutorialLanes.hidden = true;
     scorePanel.hidden = false;
@@ -2051,6 +2313,116 @@
     playerEntranceProgress = 0;
     level2IntroRemaining = reducedMotion ? 700 : 2800;
     level2IntroContinue.focus({ preventScroll: true });
+    lastTime = performance.now();
+  }
+
+  function beginInfiniteIntro() {
+    if (!infiniteUnlocked) return;
+    state = "infiniteReady";
+    activeLevel = 2;
+    infiniteSurvival = true;
+    infiniteStage = 1;
+    infiniteGoldenRemaining = 0;
+    intro.hidden = true;
+    hud.hidden = true;
+    scorePanel.hidden = true;
+    infiniteHud.hidden = true;
+    gameOverLayer.hidden = true;
+    gameVictoryLayer.hidden = true;
+    levelCompleteLayer.hidden = true;
+    level2IntroLayer.hidden = true;
+    infiniteIntroLayer.hidden = false;
+    infiniteIntroLayer.classList.remove("is-arriving");
+    void infiniteIntroLayer.offsetWidth;
+    infiniteIntroLayer.classList.add("is-arriving");
+    shell.classList.remove("is-level-two", "is-entering", "is-infinite-arriving");
+    shell.classList.add("is-playing", "is-infinite");
+    advancedModeLabel.hidden = true;
+    orientationPanel.hidden = true;
+    tutorialLanes.hidden = true;
+    scorePanel.hidden = true;
+    speedIndicator.hidden = true;
+    infiniteIntroBest.textContent = String(infiniteBestScore);
+    lane = 0;
+    visualLane = 0;
+    laneTransition = null;
+    setLane(0);
+    infiniteEnterButton.focus({ preventScroll: true });
+    shell.classList.add("is-infinite-arriving");
+    window.setTimeout(() => shell.classList.remove("is-infinite-arriving"), reducedMotion ? 20 : 1200);
+    lastTime = performance.now();
+  }
+
+  function startInfiniteSurvival() {
+    if (!infiniteUnlocked || !infiniteSurvival
+      || (state !== "infiniteReady" && state !== "over")) return;
+    state = "playing";
+    activeLevel = 2;
+    score = 0;
+    lives = 3;
+    obstaclesAvoided = 0;
+    successfulLaneSwitches = 0;
+    consecutiveAvoidances = 0;
+    infiniteSurvivalMs = 0;
+    infiniteStage = 1;
+    infiniteHighestCombo = 0;
+    infiniteGoldenRemaining = 0;
+    infiniteStageToastRemaining = 0;
+    infiniteAchievementsShown.clear();
+    comboToastRemaining = 0;
+    sequenceToastRemaining = 0;
+    targetSequences.clear();
+    targetTrackerKey = "";
+    hazardZone = null;
+    hazardZoneCycle = 0;
+    nextHazardZoneAt = Number.MAX_SAFE_INTEGER;
+    hazardZoneAlert.dataset.phase = "";
+    obstacles = [];
+    obstaclePatternIndex = 0;
+    nextObstacleLane = Math.floor(random(0, 2));
+    spawnClock = 0;
+    nextSpawnDelay = 0;
+    lane = 0;
+    visualLane = 0;
+    laneTransition = null;
+    playerEntranceProgress = 1;
+    resetPrecisionState();
+    shell.classList.remove("is-infinite-arriving", "is-hit");
+    shell.classList.add("is-playing", "is-infinite");
+    intro.hidden = true;
+    hud.hidden = false;
+    scorePanel.hidden = true;
+    infiniteHud.hidden = false;
+    infiniteIntroLayer.hidden = true;
+    gameOverLayer.hidden = true;
+    gameVictoryLayer.hidden = true;
+    level2IntroLayer.hidden = true;
+    levelCompleteLayer.hidden = true;
+    advancedModeLabel.hidden = true;
+    orientationPanel.hidden = true;
+    tutorialLanes.hidden = true;
+    speedIndicator.hidden = false;
+    challengeAlert.hidden = true;
+    challengeAlertRemaining = 0;
+    comboAlert.hidden = true;
+    sequenceAlert.hidden = true;
+    targetTracker.hidden = true;
+    hazardZoneAlert.hidden = true;
+    infiniteAchievement.hidden = true;
+    infiniteStageToast.hidden = true;
+    infiniteRecordNotice.hidden = true;
+    infiniteGameOverStats.hidden = true;
+    scoreValue.textContent = "0000";
+    lifeCount.textContent = String(lives);
+    currentPhase = 21;
+    updatePhaseDisplay();
+    speed = getBaseSpeed();
+    window.clearTimeout(speedAnimationTimer);
+    speedIndicator.classList.remove("is-boosting");
+    updateSpeed();
+    updateInfiniteHUD();
+    spawnObstacle();
+    showInfiniteStageToast();
     lastTime = performance.now();
   }
 
@@ -2102,10 +2474,29 @@
         previousLevelOneScore = result.score;
       }
       levelTwoUnlocked = progress.level2Unlocked;
+      infiniteUnlocked = progress.infiniteUnlocked === true;
       level2Button.hidden = !levelTwoUnlocked;
+      infiniteMenuButton.hidden = !infiniteUnlocked;
     } catch (error) {
       console.error("Unable to load saved game progress.", error);
       introStorageNotice.textContent = "Saved progress could not be read. Level 2 may be unavailable.";
+      introStorageNotice.hidden = false;
+    }
+  }
+
+  function loadInfiniteBestScore() {
+    try {
+      const savedScore = window.localStorage.getItem(infiniteBestStorageKey);
+      if (savedScore === null) return;
+      const parsedScore = Number(savedScore);
+      if (!Number.isSafeInteger(parsedScore) || parsedScore < 0) {
+        throw new Error("Saved Infinite Survival score has an invalid format.");
+      }
+      infiniteBestScore = parsedScore;
+      updateInfiniteHUD();
+    } catch (error) {
+      console.error("Unable to load the Infinite Survival record.", error);
+      introStorageNotice.textContent = "The saved Infinite Survival record could not be read.";
       introStorageNotice.hidden = false;
     }
   }
@@ -2114,6 +2505,7 @@
     state = "intro";
     syncUltimateMusic();
     activeLevel = 1;
+    infiniteSurvival = false;
     level2IntroRemaining = 0;
     playerEntranceProgress = 1;
     obstacles = [];
@@ -2128,26 +2520,33 @@
     score = 0;
     resetPrecisionState();
     scorePanel.hidden = true;
+    infiniteHud.hidden = true;
     speedIndicator.hidden = true;
     window.clearTimeout(speedAnimationTimer);
     speedIndicator.classList.remove("is-boosting");
     challengeAlert.hidden = true;
+    infiniteStageToast.hidden = true;
+    infiniteAchievement.hidden = true;
+    infiniteRecordNotice.hidden = true;
     challengeAlertRemaining = 0;
     comboAlert.hidden = true;
     updateComboIndicator(0, 1);
     shell.classList.remove("is-hit");
     shell.classList.remove("is-entering", "is-playing");
     shell.classList.remove("is-level-two");
+    shell.classList.remove("is-infinite", "is-infinite-arriving");
     intro.hidden = false;
     hud.hidden = true;
     gameOverLayer.hidden = true;
     levelCompleteLayer.hidden = true;
     gameVictoryLayer.hidden = true;
     level2IntroLayer.hidden = true;
+    infiniteIntroLayer.hidden = true;
     advancedModeLabel.hidden = true;
     ultimatePanel.hidden = true;
     delete shell.dataset.ultimateSection;
     previousScoreMetric.hidden = true;
+    infiniteMenuButton.hidden = !infiniteUnlocked;
     startButton.disabled = false;
   }
 
@@ -2168,7 +2567,8 @@
           <li><span class="instruction-key">COMBINED</span><span>Level 2 Phase 5 mixes static, moving and timed hazards; follow the cyan targets and warning markers.</span></li>
           <li><span class="instruction-key">TIMING</span><span>Level 2 Phase 6 uses WAIT, GET READY and SWITCH NOW signals. Switch in the window for precision points.</span></li>
           <li><span class="instruction-key">ULTIMATE</span><span>Phase 7 has five six-obstacle tests. Survive all 30 barriers and danger zones to clear the tunnel; enable sound for the challenge soundtrack.</span></li>
-          <li><span class="instruction-key">FINAL RUN</span><span>Clear Phases 8–18, then survive the eight-obstacle Phase 19 finale to complete the game.</span></li>
+          <li><span class="instruction-key">FINAL RUN</span><span>Clear Phases 8–19, then survive the eight-obstacle Phase 20 finale to unlock the endless tunnel.</span></li>
+          <li><span class="instruction-key">INFINITE</span><span>Phase 21 has no finish line. Stages introduce static barriers, moving hazards, dual targets and danger zones; your best score is saved.</span></li>
           <li><span class="instruction-key">DODGE</span><span>Switch before the obstacle reaches the player.</span></li>
           <li><span class="instruction-key">SURVIVE</span><span>The tunnel gets faster the farther you travel.</span></li>
         </ul>`;
@@ -2298,6 +2698,7 @@
       return;
     }
     if (state !== "playing") return;
+    if (infiniteSurvival) advanceInfiniteSurvival(dt);
     updateSpeed();
     score += dt * speed * 17;
     scoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
@@ -2373,6 +2774,9 @@
   document.getElementById("replay-level-one").addEventListener("click", beginGame);
   document.getElementById("victory-play-again").addEventListener("click", beginGame);
   document.getElementById("victory-main-menu").addEventListener("click", returnToTitle);
+  victoryInfiniteButton.addEventListener("click", beginInfiniteIntro);
+  infiniteMenuButton.addEventListener("click", beginInfiniteIntro);
+  infiniteEnterButton.addEventListener("click", startInfiniteSurvival);
   victoryViewScoreButton.addEventListener("click", () => {
     const expanded = victoryViewScoreButton.getAttribute("aria-expanded") !== "true";
     victoryViewScoreButton.setAttribute("aria-expanded", String(expanded));
@@ -2380,7 +2784,8 @@
     victoryViewScoreButton.textContent = expanded ? "HIDE SCORE" : "VIEW SCORE";
   });
   document.getElementById("retry-button").addEventListener("click", () => {
-    if (activeLevel === 2) beginLevelTwo();
+    if (infiniteSurvival) startInfiniteSurvival();
+    else if (activeLevel === 2) beginLevelTwo();
     else beginGame();
   });
   document.getElementById("return-title").addEventListener("click", returnToTitle);
@@ -2395,7 +2800,8 @@
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       if (!modalLayer.hidden) closeModal();
-      else if (state === "playing" || state === "tutorial" || state === "completed" || state === "level2Intro") returnToTitle();
+      else if (state === "playing" || state === "tutorial" || state === "completed"
+        || state === "level2Intro" || state === "infiniteReady") returnToTitle();
       else if (state === "over") returnToTitle();
       return;
     }
@@ -2414,6 +2820,7 @@
   });
   window.addEventListener("resize", resize);
   loadSavedProgress();
+  loadInfiniteBestScore();
   resize();
   laneMarkers[0].classList.add("active");
   requestAnimationFrame(frame);

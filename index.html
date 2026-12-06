@@ -36,6 +36,7 @@
           </button>
           <p class="key-hint"><kbd>←</kbd><kbd>→</kbd> OR <kbd>A</kbd><kbd>D</kbd> TO SHIFT LANES</p>
           <button class="level2-entry" id="level2-button" type="button" hidden>LEVEL 2 UNLOCKED — ENTER ADVANCED TUNNEL <span>↗</span></button>
+          <button class="level2-entry infinite-menu-button" id="infinite-menu-button" type="button" hidden>INFINITE SURVIVAL UNLOCKED — ENTER ENDLESS TUNNEL <span>↗</span></button>
           <p class="intro-storage-notice" id="intro-storage-notice" role="status" hidden></p>
         </div>
         <div class="side-label side-label-left" aria-hidden="true">FLIGHT PATH <span>///</span> 001</div>
@@ -86,26 +87,6 @@
               <div><span>LANE SWITCHES</span><strong id="ultimate-switch-count">0</strong></div>
             </div>
           </section>
-          <section class="target-tracker" id="target-tracker" aria-label="Upcoming target sequence" hidden>
-            <div class="target-tracker-heading">
-              <span>TARGET SEQUENCE</span>
-              <strong id="target-sequence-value">SEQ 01 · STEP 1/2</strong>
-            </div>
-            <div class="target-lane-heading" aria-hidden="true">
-              <span></span><span>STEP 1</span><span>STEP 2</span>
-            </div>
-            <div class="target-lane-indicator" data-lane="0">
-              <span class="target-lane-name">LANE 1</span>
-              <span class="target-step" data-target-step="1"><i></i><strong>TARGET</strong></span>
-              <span class="target-step" data-target-step="2"><i></i><strong>SAFE</strong></span>
-            </div>
-            <div class="target-lane-indicator" data-lane="1">
-              <span class="target-lane-name">LANE 2</span>
-              <span class="target-step" data-target-step="1"><i></i><strong>SAFE</strong></span>
-              <span class="target-step" data-target-step="2"><i></i><strong>TARGET</strong></span>
-            </div>
-            <div class="target-safe-route">SAFE ROUTE <strong id="target-safe-route">LANE 2 → LANE 1</strong></div>
-          </section>
           <div class="score-metric" id="score-chip"><span class="hud-label">SCORE</span><strong id="score-value">0000</strong><small>PTS</small></div>
           <div class="score-metric previous-score-metric" id="previous-score-metric" hidden><span class="hud-label">LEVEL 1 SCORE</span><strong id="previous-score-value">0000</strong><small>PREVIOUS</small></div>
           <div class="score-metric lives-chip" id="lives-chip"><span class="hud-label">LIVES</span><strong id="life-count">3</strong></div>
@@ -144,6 +125,36 @@
             </div>
           </div>
         </aside>
+        <section class="target-tracker" id="target-tracker" aria-label="Upcoming target sequence" hidden>
+          <div class="target-tracker-heading">
+            <span>TARGET SEQUENCE</span>
+            <strong id="target-sequence-value">SEQ 01 · STEP 1/2</strong>
+          </div>
+          <div class="target-lane-heading" aria-hidden="true">
+            <span></span><span>STEP 1</span><span>STEP 2</span>
+          </div>
+          <div class="target-lane-indicator" data-lane="0">
+            <span class="target-lane-name">LANE 1</span>
+            <span class="target-step" data-target-step="1"><i></i><strong>TARGET</strong></span>
+            <span class="target-step" data-target-step="2"><i></i><strong>SAFE</strong></span>
+          </div>
+          <div class="target-lane-indicator" data-lane="1">
+            <span class="target-lane-name">LANE 2</span>
+            <span class="target-step" data-target-step="1"><i></i><strong>SAFE</strong></span>
+            <span class="target-step" data-target-step="2"><i></i><strong>TARGET</strong></span>
+          </div>
+          <div class="target-safe-route">SAFE ROUTE <strong id="target-safe-route">LANE 2 → LANE 1</strong></div>
+        </section>
+        <aside class="infinite-hud" id="infinite-hud" aria-label="Infinite survival stats" hidden>
+          <div class="infinite-hud-banner"><span>∞</span> INFINITE SURVIVAL</div>
+          <div class="infinite-metric"><span>SURVIVAL SCORE</span><strong id="infinite-score">0</strong></div>
+          <div class="infinite-metric"><span>OBSTACLES AVOIDED</span><strong id="infinite-obstacles">0</strong></div>
+          <div class="infinite-metric"><span>LANE SWITCHES</span><strong id="infinite-switches">0</strong></div>
+          <div class="infinite-metric"><span>SURVIVAL TIME</span><strong id="infinite-time">00:00</strong></div>
+          <div class="infinite-metric"><span>DIFFICULTY STAGE</span><strong id="infinite-stage">STAGE 1</strong></div>
+          <div class="infinite-metric"><span>HIGHEST SCORE</span><strong id="infinite-best">0</strong></div>
+          <div class="infinite-metric"><span>HULL INTEGRITY</span><strong id="infinite-lives">3</strong></div>
+        </aside>
         <div class="challenge-alert" id="challenge-alert" role="status" aria-live="polite" hidden>
           <span id="challenge-alert-text">OBSTACLE AHEAD!</span>
           <small id="challenge-reward" hidden>+10 POINTS</small>
@@ -154,6 +165,8 @@
           <small id="hazard-zone-hint">SWITCH TO THE SAFE LANE</small>
         </div>
         <div class="combo-alert" id="combo-alert" aria-live="polite" hidden>3X COMBO!</div>
+        <div class="infinite-stage-toast" id="infinite-stage-toast" role="status" aria-live="polite" hidden></div>
+        <div class="infinite-achievement" id="infinite-achievement" role="status" aria-live="polite" hidden></div>
         <div class="sequence-alert" id="sequence-alert" role="status" aria-live="polite" hidden>
           <span>TARGET SEQUENCE COMPLETE!</span><strong>+25 BONUS</strong>
         </div>
@@ -199,6 +212,17 @@
         </div>
       </section>
 
+      <section class="infinite-intro-layer" id="infinite-intro-layer" aria-labelledby="infinite-intro-title" hidden>
+        <div class="infinite-intro-card">
+          <div class="infinite-intro-kicker">PHASE 21 // NO FINISH LINE</div>
+          <div class="infinite-intro-orbit" aria-hidden="true"><span>∞</span></div>
+          <h2 id="infinite-intro-title">WELCOME TO <span>INFINITE SURVIVAL</span></h2>
+          <p>One tunnel. Two lanes. Survive as long as you can.</p>
+          <div class="infinite-intro-record">BEST SURVIVAL SCORE <strong id="infinite-intro-best">0</strong></div>
+          <button class="infinite-enter-button" id="infinite-enter-button" type="button">ENTER THE ENDLESS TUNNEL <span>↗</span></button>
+        </div>
+      </section>
+
       <section class="modal-layer" id="modal-layer" hidden>
         <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <button class="modal-close" id="modal-close" type="button" aria-label="Close dialog">×</button>
@@ -213,6 +237,13 @@
           <div class="modal-kicker" id="game-over-kicker">SIGNAL LOST // RUN COMPLETE</div>
           <h2><span id="game-over-title">RUN</span> <span id="game-over-emphasis">ENDED</span></h2>
           <p><span id="game-over-summary">Final score</span> <strong id="final-score">0 pts</strong></p>
+          <div class="infinite-game-over-stats" id="infinite-game-over-stats" hidden>
+            <div><span>OBSTACLES AVOIDED</span><strong id="infinite-final-obstacles">0</strong></div>
+            <div><span>SURVIVAL TIME</span><strong id="infinite-final-time">00:00</strong></div>
+            <div><span>HIGHEST COMBO</span><strong id="infinite-final-combo">0</strong></div>
+            <div><span>BEST SCORE RECORD</span><strong id="infinite-final-best">0</strong></div>
+          </div>
+          <p class="infinite-record-notice" id="infinite-record-notice" role="status" hidden></p>
           <button class="start-button compact" id="retry-button" type="button"><span>RUN IT BACK</span><span class="button-arrow">↗</span></button>
           <button class="text-button" id="return-title" type="button">RETURN TO TITLE</button>
         </div>
@@ -230,7 +261,7 @@
             <div><span>LEVEL 2 SCORE</span><strong id="victory-level-two-score">0</strong><small>PTS</small></div>
             <div><span>TOTAL OBSTACLES AVOIDED</span><strong id="victory-obstacles">0</strong></div>
             <div><span>TOTAL LANE SWITCHES</span><strong id="victory-switches">0</strong></div>
-            <div><span>TOTAL PHASES COMPLETED</span><strong id="victory-phases">28 / 28</strong></div>
+            <div><span>TOTAL PHASES COMPLETED</span><strong id="victory-phases">29 / 29</strong></div>
             <div><span>REMAINING LIVES</span><strong id="victory-lives">0</strong></div>
             <div><span>GAME COMPLETION</span><strong id="victory-completion">100%</strong></div>
           </div>
@@ -240,6 +271,7 @@
           </section>
           <p class="victory-storage-notice" id="victory-storage-notice" role="status" hidden></p>
           <div class="victory-actions">
+            <button class="start-button infinite-unlock-button" id="victory-infinite-button" type="button"><span>ENTER INFINITE SURVIVAL</span><span class="button-arrow">↗</span></button>
             <button class="start-button" id="victory-play-again" type="button"><span>PLAY AGAIN</span><span class="button-arrow">↗</span></button>
             <button class="replay-button" id="victory-main-menu" type="button">MAIN MENU</button>
             <button class="victory-score-button" id="victory-view-score" type="button" aria-expanded="false">VIEW SCORE</button>
