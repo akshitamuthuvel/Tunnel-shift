@@ -44,6 +44,9 @@
   const hazardZoneCountdown = document.getElementById("hazard-zone-countdown");
   const hazardZoneHint = document.getElementById("hazard-zone-hint");
   const comboAlert = document.getElementById("combo-alert");
+  const comboIndicator = document.getElementById("combo-indicator");
+  const comboIndicatorMultiplier = document.getElementById("combo-indicator-multiplier");
+  const comboIndicatorStreak = document.getElementById("combo-indicator-streak");
   const sequenceAlert = document.getElementById("sequence-alert");
   const targetTracker = document.getElementById("target-tracker");
   const targetSequenceValue = document.getElementById("target-sequence-value");
@@ -71,6 +74,10 @@
     "tall-barrier", "moving-barrier-slow", "cube", "energy-wall", "barrier-pair", "moving-barrier-reversing",
     "wide-block", "energy-wall", "tall-barrier", "moving-barrier-slow", "barrier", "moving-barrier-reversing"
   ];
+  const fastSwitchObstaclePattern = [
+    "moving-barrier-reversing", "wide-block", "moving-barrier-slow", "barrier-pair",
+    "moving-barrier-reversing", "energy-wall", "moving-barrier-slow", "tall-barrier"
+  ];
   const particleTints = ["94, 238, 255", "168, 126, 255", "255, 112, 224"];
   const phaseSpacing = [
     { min: 2050, max: 2450 },
@@ -80,7 +87,9 @@
   const levelTwoSpacing = [
     { min: 1700, max: 1900 },
     { min: 1400, max: 1600 },
-    { min: 1200, max: 1350 }
+    { min: 1200, max: 1350 },
+    { min: 1080, max: 1220 },
+    { min: 980, max: 1100 }
   ];
 
   let width = 0;
@@ -108,7 +117,7 @@
   let nextObstacleLane = 0;
   let obstaclePatternIndex = 0;
   let nextSpawnDelay = 0;
-  let collisionAlertRemaining = 0;
+  let challengeAlertRemaining = 0;
   let currentPhase = 1;
   let consecutiveAvoidances = 0;
   let comboToastRemaining = 0;
@@ -1035,8 +1044,9 @@
       scorePanel.hidden = true;
       speedIndicator.hidden = true;
       challengeAlert.hidden = true;
-      collisionAlertRemaining = 0;
+      challengeAlertRemaining = 0;
       comboAlert.hidden = true;
+      updateComboIndicator(0, 1);
       shell.classList.remove("is-hit");
       hudStatus.textContent = "TWO-LANE FLIGHT TUTORIAL";
       orientationPanel.hidden = false;
@@ -1074,13 +1084,14 @@
     consecutiveAvoidances = 0;
     comboToastRemaining = 0;
     comboAlert.hidden = true;
+    updateComboIndicator(0, 1);
     scoreValue.textContent = "0000";
     lifeCount.textContent = String(lives);
     avoidedCount.textContent = `0 / ${levelTarget}`;
     hudStatus.textContent = "PHASE 1 // PATTERN ACTIVE";
     challengeBanner.textContent = "FINAL LEVEL 1 CHALLENGE!";
     spawnClock = 0;
-    collisionAlertRemaining = 0;
+    challengeAlertRemaining = 0;
     challengeAlert.hidden = true;
     currentPhase = 1;
     updatePhaseDisplay();
@@ -1114,16 +1125,27 @@
 
   function getTargetSpeed() {
     const phaseState = getPhaseState();
-    return Math.min(getBaseSpeed() + ((phaseState.phase - 1 + phaseState.progress) * .000008), .00032);
+    const fastSwitchPhase = activeLevel === 2 && phaseState.phase >= 4;
+    const phaseAcceleration = fastSwitchPhase ? .000011 : .000008;
+    const speedLimit = fastSwitchPhase ? .00036 : .00032;
+    return Math.min(getBaseSpeed() + ((phaseState.phase - 1 + phaseState.progress) * phaseAcceleration), speedLimit);
   }
 
   function updatePhaseDisplay() {
     const phaseState = getPhaseState();
     if (phaseState.phase !== currentPhase) {
       currentPhase = phaseState.phase;
-      hudStatus.textContent = activeLevel === 2
-        ? `ADVANCED MODE // PHASE ${currentPhase}`
-        : `PHASE ${currentPhase} // OBSTACLES CLOSER`;
+      if (activeLevel === 2) {
+        const fastSwitchPhase = currentPhase >= 4;
+        hudStatus.textContent = fastSwitchPhase
+          ? `FAST SWITCH // PHASE ${currentPhase}`
+          : `ADVANCED MODE // PHASE ${currentPhase}`;
+        challengeBanner.textContent = fastSwitchPhase
+          ? `FAST SWITCH // PHASE ${currentPhase}`
+          : "LEVEL 2 // ADVANCED MODE";
+      } else {
+        hudStatus.textContent = `PHASE ${currentPhase} // OBSTACLES CLOSER`;
+      }
     }
     phaseValue.textContent = `PHASE ${currentPhase}`;
     const percent = Math.floor(phaseState.progress * 100);
@@ -1167,7 +1189,10 @@
   function spawnObstacle() {
     // Alternating one-lane hazards and the minimum gap preserve a switch window between impacts.
     const hazardLane = nextObstacleLane;
-    const pattern = activeLevel === 2 ? levelTwoObstaclePattern : obstaclePattern;
+    const fastSwitchPhase = activeLevel === 2 && currentPhase >= 4;
+    const pattern = activeLevel === 2
+      ? fastSwitchPhase ? fastSwitchObstaclePattern : levelTwoObstaclePattern
+      : obstaclePattern;
     const obstacle = {
       lane: hazardLane,
       safeLane: 1 - hazardLane,
@@ -1183,10 +1208,15 @@
     }
     if (isMovingBarrier(obstacle)) {
       const phaseSpeed = 1 + Math.min(currentPhase - 1, 8) * .04;
-      obstacle.lateralOffset = 0;
+      const startOffsets = [-.14, .1, .17, -.07];
+      obstacle.lateralOffset = startOffsets[obstaclePatternIndex % startOffsets.length];
       obstacle.lateralAmplitude = .21;
-      obstacle.motionDirection = obstaclePatternIndex % 2 === 0 ? 1 : -1;
-      obstacle.motionSpeed = (obstacle.kind === "moving-barrier-slow" ? .00016 : .00042) * phaseSpeed;
+      obstacle.motionDirection = Math.abs(obstacle.lateralOffset) > .1
+        ? -Math.sign(obstacle.lateralOffset)
+        : obstaclePatternIndex % 2 === 0 ? 1 : -1;
+      const fastMotionMultiplier = fastSwitchPhase ? 1.18 : 1;
+      obstacle.motionSpeed = (obstacle.kind === "moving-barrier-slow" ? .00016 : .00042)
+        * phaseSpeed * fastMotionMultiplier;
       obstacle.directionChangeRemaining = 0;
     }
     obstacles.push(obstacle);
@@ -1355,19 +1385,46 @@
     sequenceToastRemaining = 1600;
   }
 
+  function updateComboIndicator(streak, multiplier, isMilestone = false) {
+    if (multiplier < 3) {
+      comboIndicator.hidden = true;
+      comboIndicator.className = "combo-indicator";
+      return;
+    }
+
+    comboIndicator.hidden = false;
+    comboIndicator.className = `combo-indicator is-${multiplier}x`;
+    comboIndicatorMultiplier.textContent = `${multiplier}X`;
+    comboIndicatorStreak.textContent = `${streak} SUCCESSFUL AVOIDANCES`;
+    if (isMilestone) {
+      void comboIndicator.offsetWidth;
+      comboIndicator.classList.add("is-playing");
+    }
+  }
+
   function rewardAvoidance(obstacle) {
     obstaclesAvoided += 1;
     consecutiveAvoidances += 1;
-    const comboBonus = consecutiveAvoidances >= 3 && consecutiveAvoidances % 3 === 0
-      ? consecutiveAvoidances / 3 * 5 : 0;
+    const comboMultiplier = consecutiveAvoidances >= 5 ? 5 : consecutiveAvoidances >= 3 ? 3 : 1;
+    const avoidancePoints = 10 * comboMultiplier;
+    const comboMilestone = consecutiveAvoidances === 3 || consecutiveAvoidances === 5;
     const sequenceBonus = recordTargetSequenceOutcome(obstacle, true);
-    score += 10 + comboBonus + sequenceBonus;
+    score += avoidancePoints + sequenceBonus;
     scoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
+    challengeAlertText.textContent = consecutiveAvoidances === 1
+      ? "OBSTACLE AVOIDED!"
+      : `${comboMultiplier}X AVOIDED!`;
+    challengeReward.textContent = `+${avoidancePoints} POINTS`;
+    challengeAlert.className = "challenge-alert is-success";
+    challengeReward.hidden = false;
+    challengeAlert.hidden = false;
+    challengeAlertRemaining = 800;
     updateLevelProgress();
     updatePhaseDisplay();
     if (sequenceBonus > 0) showTargetSequenceComplete();
-    if (consecutiveAvoidances >= 3 && consecutiveAvoidances % 3 === 0) {
-      comboAlert.textContent = `${consecutiveAvoidances}X COMBO! +${comboBonus} PTS`;
+    updateComboIndicator(consecutiveAvoidances, comboMultiplier, comboMilestone);
+    if (comboMilestone) {
+      comboAlert.textContent = `${comboMultiplier}X COMBO! +${avoidancePoints} PTS`;
       comboAlert.hidden = false;
       comboAlert.classList.remove("is-playing");
       void comboAlert.offsetWidth;
@@ -1384,11 +1441,12 @@
     consecutiveAvoidances = 0;
     comboToastRemaining = 0;
     comboAlert.hidden = true;
+    updateComboIndicator(0, 1);
     challengeAlertText.textContent = message;
     challengeAlert.className = "challenge-alert is-collision";
     challengeReward.hidden = true;
     challengeAlert.hidden = false;
-    collisionAlertRemaining = 1050;
+    challengeAlertRemaining = 1050;
     shell.classList.remove("is-hit");
     void shell.offsetWidth;
     shell.classList.add("is-hit");
@@ -1402,6 +1460,7 @@
     obstacles = [];
     challengeAlert.hidden = true;
     comboAlert.hidden = true;
+    updateComboIndicator(0, 1);
     sequenceAlert.hidden = true;
     targetTracker.hidden = true;
     hazardZone = null;
@@ -1502,6 +1561,7 @@
     consecutiveAvoidances = 0;
     comboToastRemaining = 0;
     comboAlert.hidden = true;
+    updateComboIndicator(0, 1);
     scoreValue.textContent = "0000";
     previousScoreMetric.hidden = false;
     const previousScoreText = previousLevelOneScore === null ? "--" : String(previousLevelOneScore);
@@ -1512,7 +1572,7 @@
     updatePhaseDisplay();
     updateLevelProgress();
     spawnClock = 0;
-    collisionAlertRemaining = 0;
+    challengeAlertRemaining = 0;
     challengeAlert.hidden = true;
     lane = 0;
     visualLane = 0;
@@ -1599,8 +1659,9 @@
     window.clearTimeout(speedAnimationTimer);
     speedIndicator.classList.remove("is-boosting");
     challengeAlert.hidden = true;
-    collisionAlertRemaining = 0;
+    challengeAlertRemaining = 0;
     comboAlert.hidden = true;
+    updateComboIndicator(0, 1);
     shell.classList.remove("is-hit");
     shell.classList.remove("is-entering", "is-playing");
     shell.classList.remove("is-level-two");
@@ -1626,6 +1687,8 @@
           <li><span class="instruction-key">TARGETS</span><span>In Level 2, follow both target markers and use the safe route to clear each two-step sequence for +25 points.</span></li>
           <li><span class="instruction-key">MOVERS</span><span>Level 2 barriers slide within their lane; follow the direction arrows and use the opposite safe lane.</span></li>
           <li><span class="instruction-key">ZONES</span><span>Watch the countdown, switch lanes before danger activates, and use the temporary safe periods.</span></li>
+          <li><span class="instruction-key">COMBO</span><span>Successful avoids earn 10 points; 3 in a row earns 3× points and 5 earns 5×. A collision resets the streak.</span></li>
+          <li><span class="instruction-key">FAST PHASE</span><span>Level 2 Phase 4 increases speed, closes obstacle gaps and adds moving barriers.</span></li>
           <li><span class="instruction-key">DODGE</span><span>Switch before the obstacle reaches the player.</span></li>
           <li><span class="instruction-key">SURVIVE</span><span>The tunnel gets faster the farther you travel.</span></li>
         </ul>`;
@@ -1702,9 +1765,9 @@
       }
     }
 
-    if (collisionAlertRemaining > 0) {
-      collisionAlertRemaining -= dt;
-      if (collisionAlertRemaining <= 0) challengeAlert.hidden = true;
+    if (challengeAlertRemaining > 0) {
+      challengeAlertRemaining -= dt;
+      if (challengeAlertRemaining <= 0) challengeAlert.hidden = true;
     }
 
     if (state === "level2Intro") {
@@ -1804,6 +1867,10 @@
       return;
     }
     if (state !== "playing" && state !== "tutorial") return;
+    if (event.repeat) {
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") event.preventDefault();
+      return;
+    }
     if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
       event.preventDefault();
       requestLaneChange(-1);

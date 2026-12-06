@@ -232,6 +232,19 @@ kbd {
 .score-metric strong { color: #f3fbff; font: 700 17px var(--font-display); text-shadow: 0 0 12px rgba(102, 250, 255, .7); }
 .score-metric small { color: var(--cyan); font: 600 8px var(--font-display); }
 .score-metric.lives-chip strong { color: #ff8296; text-shadow: 0 0 12px rgba(255, 76, 110, .55); }
+.combo-indicator {
+  grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 6px 9px; border: 1px solid rgba(94, 255, 204, .5);
+  background: linear-gradient(90deg, rgba(16, 105, 117, .2), rgba(54, 35, 108, .22));
+  color: #adffe7; box-shadow: 0 0 12px rgba(69, 255, 196, .14), inset 0 0 10px rgba(69, 255, 196, .08);
+  font: 700 7px var(--font-display); letter-spacing: .12em;
+}
+.combo-indicator[hidden] { display: none; }
+.combo-indicator > strong { color: #8dffda; font: 900 14px var(--font-display); text-shadow: 0 0 12px rgba(75, 255, 194, .8); }
+.combo-indicator.is-5x { border-color: rgba(255, 116, 218, .68); color: #ffe0fa; box-shadow: 0 0 15px rgba(255, 84, 214, .23), inset 0 0 11px rgba(255, 84, 214, .12); }
+.combo-indicator.is-5x > strong { color: #ff9aeb; text-shadow: 0 0 13px rgba(255, 94, 219, .9); }
+.combo-indicator.is-playing { animation: combo-indicator-pop .55s ease-out; }
+@keyframes combo-indicator-pop { 45% { transform: scale(1.04); filter: brightness(1.55); } }
 #phase-value { color: #c9a7ff; font-size: 11px; text-shadow: 0 0 12px rgba(167, 107, 255, .7); white-space: nowrap; }
 .target-tracker { grid-column: 1 / -1; padding: 8px; border: 1px solid rgba(112, 220, 255, .28); background: rgba(5, 14, 35, .48); }
 .target-tracker-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; color: rgba(202, 224, 255, .7); font: 600 7px var(--font-display); letter-spacing: .13em; }
