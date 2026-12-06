@@ -39,6 +39,10 @@
   const challengeAlert = document.getElementById("challenge-alert");
   const challengeAlertText = document.getElementById("challenge-alert-text");
   const challengeReward = document.getElementById("challenge-reward");
+  const hazardZoneAlert = document.getElementById("hazard-zone-alert");
+  const hazardZoneLabel = document.getElementById("hazard-zone-label");
+  const hazardZoneCountdown = document.getElementById("hazard-zone-countdown");
+  const hazardZoneHint = document.getElementById("hazard-zone-hint");
   const comboAlert = document.getElementById("combo-alert");
   const sequenceAlert = document.getElementById("sequence-alert");
   const targetTracker = document.getElementById("target-tracker");
@@ -113,6 +117,9 @@
   let obstacles = [];
   let targetSequences = new Map();
   let targetTrackerKey = "";
+  let hazardZone = null;
+  let hazardZoneCycle = 0;
+  let nextHazardZoneAt = 4;
   let soundEnabled = false;
   let audioContext = null;
   let mutedMusic = false;
@@ -268,7 +275,10 @@
 
     if (state === "tutorial" || state === "playing" || state === "level2Intro") {
       drawLaneGuides(centerX, centerY, minSide);
-      if (state === "playing") drawObstacles(centerX, centerY, minSide);
+      if (state === "playing") {
+        drawHazardZone(centerX, minSide, now);
+        drawObstacles(centerX, centerY, minSide);
+      }
       drawPlayer(centerX, minSide);
     }
     ctx.globalAlpha = 1;
@@ -456,6 +466,74 @@
     ctx.restore();
   }
 
+  function drawHazardZone(centerX, minSide, now) {
+    if (!hazardZone || activeLevel !== 2) return;
+    const approach = hazardZone.phase === "warning"
+      ? 1 - hazardZone.remaining / hazardZone.warningDuration : 1;
+    const zoneY = hazardZone.phase === "warning"
+      ? height * (.56 + .21 * Math.max(0, Math.min(1, approach)))
+      : height * .79;
+    const laneSpan = Math.min(width * .64, 680) * (zoneY / height) * .5;
+    const zoneX = laneX(hazardZone.lane, zoneY, centerX);
+    const zoneWidth = laneSpan * .9;
+    const zoneHeight = Math.max(16, Math.min(42, minSide * .07)) * (.65 + approach * .35);
+    const flash = .5 + Math.sin(now * (hazardZone.phase === "active" ? .025 : .012)) * .5;
+    ctx.save();
+    ctx.shadowBlur = hazardZone.phase === "active" ? 22 : 12;
+    if (hazardZone.phase === "active") {
+      ctx.shadowColor = "#ff4938";
+      roundedRectPath(zoneX - zoneWidth / 2, zoneY - zoneHeight / 2, zoneWidth, zoneHeight, 5);
+      ctx.fillStyle = `rgba(255, 53, 35, ${.34 + flash * .24})`;
+      ctx.strokeStyle = `rgba(255, ${120 + Math.floor(flash * 70)}, 54, .98)`;
+      ctx.lineWidth = 2;
+      ctx.fill();
+      ctx.stroke();
+      ctx.save();
+      roundedRectPath(zoneX - zoneWidth / 2, zoneY - zoneHeight / 2, zoneWidth, zoneHeight, 5);
+      ctx.clip();
+      ctx.strokeStyle = `rgba(255, 178, 72, ${.34 + flash * .3})`;
+      ctx.lineWidth = 3;
+      for (let stripeX = zoneX - zoneWidth; stripeX < zoneX + zoneWidth; stripeX += 16) {
+        ctx.beginPath();
+        ctx.moveTo(stripeX + (now * .08) % 16, zoneY + zoneHeight / 2);
+        ctx.lineTo(stripeX + zoneHeight + (now * .08) % 16, zoneY - zoneHeight / 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if (hazardZone.phase === "warning") {
+      ctx.shadowColor = "#ff9a3e";
+      roundedRectPath(zoneX - zoneWidth / 2, zoneY - zoneHeight / 2, zoneWidth, zoneHeight, 5);
+      ctx.fillStyle = `rgba(255, 107, 39, ${.1 + flash * .12})`;
+      ctx.strokeStyle = `rgba(255, 174, 76, ${.45 + flash * .42})`;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 4]);
+      ctx.lineDashOffset = -now * .025;
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.shadowColor = "#57ffd0";
+      roundedRectPath(zoneX - zoneWidth / 2, zoneY - zoneHeight / 2, zoneWidth, zoneHeight, 5);
+      ctx.fillStyle = "rgba(70, 255, 195, .09)";
+      ctx.strokeStyle = "rgba(105, 255, 213, .38)";
+      ctx.lineWidth = 1.5;
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = hazardZone.phase === "safe" ? "rgba(155, 255, 224, .78)" : "#fff0d4";
+    ctx.shadowColor = hazardZone.phase === "safe" ? "#57ffd0" : "#ff7439";
+    ctx.shadowBlur = 8;
+    ctx.font = "700 7px Orbitron, sans-serif";
+    ctx.fillText(
+      hazardZone.phase === "safe" ? "SAFE WINDOW" : `LANE ${hazardZone.lane + 1} // ${hazardZone.phase === "active" ? "ACTIVE" : "WARNING"}`,
+      zoneX,
+      zoneY - zoneHeight / 2 - 7
+    );
+    ctx.restore();
+  }
+
   function getObstacleBounds(obstacle, centerX, centerY, minSide) {
     const playerY = height * .79;
     const y = centerY + (playerY - centerY) * obstacle.progress;
@@ -506,6 +584,18 @@
     return {
       left: x - shipSize * .78, right: x + shipSize * .78,
       top: playerY - shipSize * 1.3, bottom: playerY + shipSize * .75
+    };
+  }
+
+  function getHazardZoneBounds(centerX, minSide) {
+    const y = height * .79;
+    const laneSpan = Math.min(width * .64, 680) * (y / height) * .5;
+    const zoneWidth = laneSpan * .9;
+    const zoneHeight = Math.max(16, Math.min(42, minSide * .07));
+    const x = laneX(hazardZone.lane, y, centerX);
+    return {
+      left: x - zoneWidth / 2, right: x + zoneWidth / 2,
+      top: y - zoneHeight / 2, bottom: y + zoneHeight / 2
     };
   }
 
@@ -910,6 +1000,11 @@
     sequenceAlert.hidden = true;
     sequenceToastRemaining = 0;
     targetTrackerKey = "";
+    hazardZone = null;
+    hazardZoneCycle = 0;
+    nextHazardZoneAt = 4;
+    hazardZoneAlert.hidden = true;
+    hazardZoneAlert.dataset.phase = "";
     shell.classList.remove("is-level-two");
     level2IntroLayer.hidden = true;
     advancedModeLabel.hidden = true;
@@ -1119,6 +1214,90 @@
     }
   }
 
+  function updateHazardZoneAlert(zone) {
+    hazardZoneAlert.hidden = false;
+    if (hazardZoneAlert.dataset.phase !== zone.phase) {
+      hazardZoneAlert.dataset.phase = zone.phase;
+      hazardZoneAlert.className = `hazard-zone-alert is-${zone.phase}`;
+      if (zone.phase === "warning") {
+        hazardZoneLabel.textContent = "DANGER ZONE AHEAD!";
+        hazardZoneHint.textContent = `SWITCH TO LANE ${zone.safeLane + 1} BEFORE ACTIVATION`;
+      } else if (zone.phase === "active") {
+        hazardZoneLabel.textContent = "DANGER ZONE ACTIVE!";
+        hazardZoneHint.textContent = `LANE ${zone.lane + 1} UNSAFE — LANE ${zone.safeLane + 1} IS SAFE`;
+      } else {
+        hazardZoneLabel.textContent = "TEMPORARY SAFE PERIOD";
+        hazardZoneHint.textContent = "ZONE INACTIVE — PREPARE FOR THE NEXT CYCLE";
+      }
+    }
+
+    const seconds = Math.max(0, Math.ceil(zone.remaining / 1000));
+    if (zone.displayedSecond !== seconds) {
+      zone.displayedSecond = seconds;
+      hazardZoneCountdown.textContent = String(seconds);
+      if (zone.phase === "warning" && seconds === 1 && !zone.lastWarningBeep) {
+        zone.lastWarningBeep = true;
+        playTone(820, .12, "square", .055);
+      }
+    }
+  }
+
+  function startHazardZone() {
+    const cycle = hazardZoneCycle;
+    const phaseAdjustment = Math.min(currentPhase - 1, 7) * 110;
+    const warningDuration = Math.max(2000, 2800 - phaseAdjustment);
+    const lane = cycle % 2;
+    hazardZone = {
+      lane,
+      safeLane: 1 - lane,
+      phase: "warning",
+      remaining: warningDuration,
+      warningDuration,
+      activeDuration: cycle % 3 === 2 ? 760 : 1050,
+      safeDuration: cycle % 2 === 0 ? 1600 : 1250,
+      displayedSecond: null,
+      lastWarningBeep: false,
+      hit: false
+    };
+    hazardZoneCycle += 1;
+    nextHazardZoneAt += 4;
+    updateHazardZoneAlert(hazardZone);
+    playTone(560, .16, "square", .05);
+  }
+
+  function updateHazardZone(dt) {
+    if (activeLevel !== 2 || state !== "playing") {
+      hazardZone = null;
+      hazardZoneAlert.hidden = true;
+      return;
+    }
+
+    if (!hazardZone) {
+      if (obstaclesAvoided >= nextHazardZoneAt && obstacles.length === 0) startHazardZone();
+      return;
+    }
+
+    hazardZone.remaining = Math.max(0, hazardZone.remaining - dt);
+    if (hazardZone.remaining === 0) {
+      if (hazardZone.phase === "warning") {
+        hazardZone.phase = "active";
+        hazardZone.remaining = hazardZone.activeDuration;
+        hazardZone.hit = false;
+        playTone(240, .2, "sawtooth", .06);
+      } else if (hazardZone.phase === "active") {
+        hazardZone.phase = "safe";
+        hazardZone.remaining = hazardZone.safeDuration;
+        playTone(680, .12, "sine", .035);
+      } else {
+        hazardZone = null;
+        hazardZoneAlert.hidden = true;
+        return;
+      }
+      hazardZone.displayedSecond = null;
+    }
+    updateHazardZoneAlert(hazardZone);
+  }
+
   function updateTargetTracker() {
     if (activeLevel !== 2 || state !== "playing") {
       targetTracker.hidden = true;
@@ -1199,13 +1378,13 @@
     if (activeLevel === 1 && obstaclesAvoided >= levelTarget) completeLevelOne();
   }
 
-  function registerCollision() {
+  function registerCollision(message = "COLLISION!") {
     lives = Math.max(0, lives - 1);
     lifeCount.textContent = String(lives);
     consecutiveAvoidances = 0;
     comboToastRemaining = 0;
     comboAlert.hidden = true;
-    challengeAlertText.textContent = "COLLISION!";
+    challengeAlertText.textContent = message;
     challengeAlert.className = "challenge-alert is-collision";
     challengeReward.hidden = true;
     challengeAlert.hidden = false;
@@ -1225,6 +1404,9 @@
     comboAlert.hidden = true;
     sequenceAlert.hidden = true;
     targetTracker.hidden = true;
+    hazardZone = null;
+    hazardZoneAlert.hidden = true;
+    hazardZoneAlert.dataset.phase = "";
     document.getElementById("game-over-kicker").textContent = "SIGNAL LOST // RUN COMPLETE";
     document.getElementById("game-over-title").textContent = "RUN";
     document.getElementById("game-over-emphasis").textContent = "ENDED";
@@ -1287,6 +1469,11 @@
     sequenceAlert.hidden = true;
     sequenceToastRemaining = 0;
     targetTrackerKey = "";
+    hazardZone = null;
+    hazardZoneCycle = 0;
+    nextHazardZoneAt = 4;
+    hazardZoneAlert.hidden = true;
+    hazardZoneAlert.dataset.phase = "";
     state = "level2Intro";
     window.scrollTo(0, 0);
     intro.hidden = true;
@@ -1358,6 +1545,11 @@
     obstaclePatternIndex = 0;
     obstacles = [];
     targetSequences.clear();
+    hazardZone = null;
+    hazardZoneCycle = 0;
+    nextHazardZoneAt = 4;
+    hazardZoneAlert.hidden = true;
+    hazardZoneAlert.dataset.phase = "";
     spawnObstacle();
     updateTargetTracker();
     lastTime = performance.now();
@@ -1398,6 +1590,9 @@
     sequenceAlert.hidden = true;
     sequenceToastRemaining = 0;
     targetTrackerKey = "";
+    hazardZone = null;
+    hazardZoneAlert.hidden = true;
+    hazardZoneAlert.dataset.phase = "";
     score = 0;
     scorePanel.hidden = true;
     speedIndicator.hidden = true;
@@ -1430,6 +1625,7 @@
           <li><span class="instruction-key">PLAN</span><span>Red/orange markers flag hazards; cyan SAFE marks the open lane.</span></li>
           <li><span class="instruction-key">TARGETS</span><span>In Level 2, follow both target markers and use the safe route to clear each two-step sequence for +25 points.</span></li>
           <li><span class="instruction-key">MOVERS</span><span>Level 2 barriers slide within their lane; follow the direction arrows and use the opposite safe lane.</span></li>
+          <li><span class="instruction-key">ZONES</span><span>Watch the countdown, switch lanes before danger activates, and use the temporary safe periods.</span></li>
           <li><span class="instruction-key">DODGE</span><span>Switch before the obstacle reaches the player.</span></li>
           <li><span class="instruction-key">SURVIVE</span><span>The tunnel gets faster the farther you travel.</span></li>
         </ul>`;
@@ -1522,10 +1718,16 @@
     score += dt * speed * 17;
     scoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
     velocityReadout.textContent = `${(1 + score / 2400).toFixed(2)} C`;
-    spawnClock += dt;
-    if (spawnClock >= nextSpawnDelay) {
+    updateHazardZone(dt);
+    const zoneSequenceDue = activeLevel === 2 && obstaclesAvoided >= nextHazardZoneAt;
+    if (hazardZone || zoneSequenceDue) {
       spawnClock = 0;
-      spawnObstacle();
+    } else {
+      spawnClock += dt;
+      if (spawnClock >= nextSpawnDelay) {
+        spawnClock = 0;
+        spawnObstacle();
+      }
     }
     const centerX = width * .5;
     const centerY = height * .48;
@@ -1533,6 +1735,7 @@
     const playerBounds = getPlayerBounds(centerX, minSide);
     const remainingObstacles = [];
     let collided = false;
+    let zoneCollision = false;
     for (const obstacle of obstacles) {
       obstacle.progress += dt * speed * 2.15;
       updateObstacleMotion(obstacle, dt);
@@ -1548,9 +1751,17 @@
         remainingObstacles.push(obstacle);
       }
     }
+    if (hazardZone && hazardZone.phase === "active" && !hazardZone.hit
+      && boundsOverlap(getHazardZoneBounds(centerX, minSide), playerBounds)) {
+      hazardZone.hit = true;
+      zoneCollision = true;
+      collided = true;
+      hazardZoneLabel.textContent = "DANGER ZONE HIT!";
+      hazardZoneHint.textContent = `SWITCH TO LANE ${hazardZone.safeLane + 1}`;
+    }
     obstacles = state === "playing" ? remainingObstacles : [];
     if (collided && state === "playing") {
-      registerCollision();
+      registerCollision(zoneCollision ? "DANGER ZONE HIT!" : "COLLISION!");
       if (lives === 0) finishGame();
     }
   }

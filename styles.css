@@ -274,6 +274,20 @@ kbd {
 .challenge-alert.is-warning, .challenge-alert.is-collision { color: #ff6578; text-shadow: 0 0 15px rgba(255, 61, 93, .75); box-shadow: 0 0 20px rgba(255, 61, 93, .17), inset 0 0 18px rgba(255, 61, 93, .08); }
 .challenge-alert.is-success { color: #69ffc0; text-shadow: 0 0 15px rgba(58, 255, 174, .72); box-shadow: 0 0 22px rgba(58, 255, 174, .17), inset 0 0 18px rgba(58, 255, 174, .08); }
 .challenge-alert small { margin-top: 6px; font-size: 8px; letter-spacing: .2em; }
+.hazard-zone-alert {
+  position: absolute; z-index: 4; top: 18%; left: 50%; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; gap: 5px 14px; width: min(320px, calc(100vw - 32px)); padding: 11px 15px;
+  transform: translateX(-50%); border: 1px solid currentColor; background: rgba(15, 13, 26, .9);
+  box-shadow: 0 0 23px currentColor, inset 0 0 16px rgba(255, 104, 49, .12);
+  font: 800 9px var(--font-display); letter-spacing: .12em; pointer-events: none;
+}
+.hazard-zone-alert.is-warning { color: #ffad52; animation: zone-alert-flash .62s ease-in-out infinite; }
+.hazard-zone-alert.is-active { color: #ff5947; animation: zone-alert-flash .36s ease-in-out infinite; }
+.hazard-zone-alert.is-safe { color: #72ffd0; box-shadow: 0 0 18px rgba(78, 255, 190, .24), inset 0 0 14px rgba(78, 255, 190, .08); }
+.hazard-zone-alert > span { grid-column: 1; }
+.hazard-zone-alert > strong { grid-column: 2; grid-row: 1 / 3; color: #fff1d2; font: 900 22px var(--font-display); text-shadow: 0 0 13px currentColor; }
+.hazard-zone-alert > small { grid-column: 1; color: rgba(238, 241, 255, .72); font: 600 6px var(--font-display); letter-spacing: .13em; }
+@keyframes zone-alert-flash { 50% { filter: brightness(1.5); } }
 .combo-alert {
   position: absolute; z-index: 3; top: 39%; left: 50%; color: #78ffd0;
   transform: translate(-50%, -50%); font: 900 clamp(22px, 4vw, 38px) var(--font-display);
@@ -578,6 +592,7 @@ kbd {
   .speed-indicator { top: 18px; font-size: 8px; }
   .speed-indicator > strong { font-size: 13px; }
   .advanced-mode-label { top: 39px; left: 50%; padding: 6px 9px; transform: translateX(-50%); font-size: 7px; }
+  .hazard-zone-alert { top: 38%; width: min(290px, calc(100vw - 24px)); }
   .score-panel { top: 59px; right: 6vw; min-width: 205px; grid-template-columns: repeat(2, minmax(82px, 1fr)); gap: 9px 12px; padding: 11px 12px; }
   .previous-score-metric { grid-column: 1 / -1; }
   .final-challenge-banner { margin: -11px -12px -2px; padding: 7px 4px; font-size: 7px; letter-spacing: .08em; }
