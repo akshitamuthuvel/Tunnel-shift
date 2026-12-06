@@ -148,6 +148,15 @@ h1 > span { display: block; }
 .button-arrow { margin-left: 8px; color: var(--cyan); font-size: 18px; transition: transform .2s ease; }
 .start-button:hover .button-arrow { transform: translate(3px, -3px); }
 .key-hint { margin: 16px 0 0; color: rgba(176, 199, 224, .52); font: 500 9px var(--font-display); letter-spacing: .17em; }
+.level2-entry {
+  margin: 15px auto 0; padding: 9px 14px; border: 1px solid rgba(197, 126, 255, .62);
+  background: linear-gradient(110deg, rgba(53, 149, 227, .18), rgba(151, 68, 210, .2));
+  color: #eadbff; cursor: pointer; font: 700 8px var(--font-display); letter-spacing: .1em;
+  box-shadow: 0 0 17px rgba(173, 101, 255, .17); transition: transform .2s ease, box-shadow .2s ease;
+}
+.level2-entry:hover { transform: translateY(-2px); box-shadow: 0 0 24px rgba(173, 101, 255, .35); }
+.level2-entry span { margin-left: 6px; color: var(--cyan); }
+.intro-storage-notice { margin: 8px auto 0; color: #ff9aaf; font-size: 12px; }
 kbd {
   display: inline-grid; place-items: center; min-width: 16px; height: 17px; margin: 0 2px;
   border: 1px solid rgba(172, 202, 242, .31); border-radius: 2px;
@@ -368,6 +377,56 @@ kbd {
 .game-over-card p { margin: 0 0 25px; color: rgba(220,234,251,.68); font-size: 16px; }
 .game-over-card p strong { margin-left: 8px; color: var(--cyan); font: 700 14px var(--font-display); }
 .start-button.compact { width: 220px; min-height: 54px; }
+.level-complete-layer {
+  position: absolute; z-index: 6; inset: 0; display: grid; place-items: center; overflow-y: auto;
+  padding: 24px; background:
+    radial-gradient(ellipse at 18% 18%, rgba(35, 223, 255, .18), transparent 36%),
+    radial-gradient(ellipse at 84% 78%, rgba(255, 75, 204, .2), transparent 38%),
+    linear-gradient(135deg, rgba(30, 13, 75, .73), rgba(12, 41, 90, .76) 52%, rgba(78, 20, 92, .74));
+  backdrop-filter: blur(2px);
+}
+.completion-card {
+  position: relative; width: min(620px, 100%); max-height: calc(100svh - 36px); overflow-y: auto;
+  padding: 28px clamp(20px, 5vw, 48px) 32px; border: 1px solid rgba(139, 218, 255, .48);
+  background: linear-gradient(145deg, rgba(15, 20, 58, .92), rgba(34, 17, 74, .91) 54%, rgba(26, 20, 66, .93));
+  box-shadow: 0 0 60px rgba(103, 91, 255, .24), 0 0 100px rgba(255, 77, 212, .12), inset 0 0 42px rgba(85, 211, 255, .07);
+  text-align: center; animation: completion-arrive .7s cubic-bezier(.16,.78,.26,1) both;
+}
+.completion-card::before {
+  position: absolute; content: ""; top: -1px; left: 18%; width: 64%; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--cyan), #e68aff, transparent);
+  box-shadow: 0 0 17px #68eaff;
+}
+.completion-kicker { color: #a7eaff; font: 600 8px var(--font-display); letter-spacing: .22em; }
+.completion-seal {
+  display: grid; place-items: center; width: 52px; height: 52px; margin: 16px auto 10px;
+  border: 1px solid rgba(122, 240, 255, .75); border-radius: 50%;
+  background: radial-gradient(circle, rgba(94, 224, 255, .23), rgba(167, 87, 255, .11) 65%, transparent);
+  color: #fff3a6; font-size: 26px; text-shadow: 0 0 18px #ffe987;
+  box-shadow: 0 0 26px rgba(88, 225, 255, .36), inset 0 0 20px rgba(215, 111, 255, .28);
+  animation: seal-glow 2.2s ease-in-out infinite;
+}
+.completion-card h2 { margin: 9px 0 7px; color: #effaff; font: 800 clamp(25px, 5vw, 43px)/1.15 var(--font-display); letter-spacing: .04em; text-shadow: 0 0 12px rgba(86, 230, 255, .7), 0 0 36px rgba(159, 97, 255, .52); }
+.completion-card h2 span { display: block; color: transparent; background: linear-gradient(90deg, #6ef6ff, #c39bff 52%, #ff8be4); -webkit-background-clip: text; background-clip: text; }
+.completion-subtitle { margin: 0 0 18px; color: rgba(221, 234, 255, .75); font-size: 16px; }
+.completion-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; text-align: left; }
+.completion-stats > div {
+  display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 7px;
+  padding: 11px 12px; border: 1px solid rgba(138, 178, 255, .2);
+  background: linear-gradient(120deg, rgba(33, 161, 202, .1), rgba(131, 77, 197, .13));
+}
+.completion-stats > div > span { color: rgba(194, 215, 248, .68); font: 600 7px var(--font-display); letter-spacing: .1em; }
+.completion-stats strong { color: #f5fcff; font: 700 17px var(--font-display); text-shadow: 0 0 12px rgba(93, 231, 255, .65); }
+.completion-stats small { grid-column: 2; justify-self: end; margin-top: -6px; color: var(--cyan); font: 600 7px var(--font-display); }
+.completion-stats .completion-percent { grid-column: 1 / -1; border-color: rgba(255, 114, 226, .32); }
+.completion-stats .completion-percent strong { color: #ffb1eb; text-shadow: 0 0 14px rgba(255, 92, 218, .65); }
+.completion-notice { margin: 12px 0 0; color: #ff9aaf; font-size: 12px; }
+.completion-actions { display: grid; justify-items: center; gap: 4px; margin-top: 20px; }
+.completion-actions .start-button { width: min(330px, 100%); min-height: 54px; }
+.replay-button { padding: 9px 18px; border: 0; background: none; color: rgba(219, 224, 255, .72); cursor: pointer; font: 600 8px var(--font-display); letter-spacing: .15em; }
+.replay-button:hover { color: var(--cyan); text-shadow: 0 0 12px rgba(102, 250, 255, .55); }
+@keyframes completion-arrive { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes seal-glow { 50% { transform: scale(1.06) rotate(6deg); filter: brightness(1.25); } }
 .text-button { display: block; margin: 17px auto 0; border: 0; background: none; color: rgba(204,222,247,.58); cursor: pointer; font: 600 9px var(--font-display); letter-spacing: .15em; }
 .text-button:hover { color: var(--cyan); }
 
@@ -393,6 +452,7 @@ kbd {
   .utility-icon { font-size: 12px; }
   .bottom-meta { left: 6vw; right: 6vw; bottom: 22px; font-size: 7px; }
   .key-hint { font-size: 8px; }
+  .level2-entry { max-width: 90%; padding: 8px 10px; font-size: 7px; }
   .hud-top { top: 15px; left: 6vw; right: 6vw; }
   .hud-center { display: none; }
   .hud-exit { padding: 7px 8px; font-size: 7px; }
@@ -414,6 +474,13 @@ kbd {
   .lane-indicator { bottom: 28px; }
   .game-bottom-hint { display: none; }
   .modal-card { padding: 38px 25px 28px; }
+  .level-complete-layer { padding: 12px; }
+  .completion-card { padding: 22px 16px; }
+  .completion-kicker { font-size: 7px; }
+  .completion-stats { gap: 6px; }
+  .completion-stats > div { padding: 9px 8px; }
+  .completion-stats > div > span { font-size: 6px; letter-spacing: .06em; }
+  .completion-stats strong { font-size: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

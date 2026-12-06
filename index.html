@@ -35,6 +35,8 @@
             <span class="button-arrow" aria-hidden="true">↗</span>
           </button>
           <p class="key-hint"><kbd>←</kbd><kbd>→</kbd> OR <kbd>A</kbd><kbd>D</kbd> TO SHIFT LANES</p>
+          <button class="level2-entry" id="level2-button" type="button" hidden>LEVEL 2 UNLOCKED — ENTER ADVANCED TUNNEL <span>↗</span></button>
+          <p class="intro-storage-notice" id="intro-storage-notice" role="status" hidden></p>
         </div>
         <div class="side-label side-label-left" aria-hidden="true">FLIGHT PATH <span>///</span> 001</div>
         <div class="side-label side-label-right" aria-hidden="true">VELOCITY <span id="velocity-readout">0.00 C</span></div>
@@ -63,10 +65,10 @@
           <small id="speed-up-toast" aria-hidden="true">SPEED UP</small>
         </div>
         <aside class="score-panel" id="score-panel" aria-label="Run stats" hidden>
-          <div class="final-challenge-banner">FINAL LEVEL 1 CHALLENGE!</div>
+          <div class="final-challenge-banner" id="challenge-banner">FINAL LEVEL 1 CHALLENGE!</div>
           <div class="score-metric" id="score-chip"><span class="hud-label">SCORE</span><strong id="score-value">0000</strong><small>PTS</small></div>
           <div class="score-metric lives-chip" id="lives-chip"><span class="hud-label">LIVES</span><strong id="life-count">3</strong></div>
-          <div class="score-metric"><span class="hud-label">AVOIDED</span><strong id="avoided-count">0 / 18</strong></div>
+          <div class="score-metric"><span class="hud-label">AVOIDED</span><strong id="avoided-count">0 / 66</strong></div>
           <div class="score-metric"><span class="hud-label">PHASE</span><strong id="phase-value">PHASE 1</strong></div>
           <div class="phase-progress">
             <div class="phase-progress-head"><span>PHASE PROGRESS</span><strong id="phase-progress-value">0%</strong></div>
@@ -74,9 +76,9 @@
               <span id="phase-progress-fill"></span>
             </div>
           </div>
-          <div class="level-progress">
-            <div class="phase-progress-head"><span>LEVEL 1 TARGET</span><strong id="level-progress-value">0 / 18</strong></div>
-            <div class="phase-progress-track" id="level-progress-bar" role="progressbar" aria-label="Level 1 obstacle target" aria-valuemin="0" aria-valuemax="18" aria-valuenow="0">
+          <div class="level-progress" id="level-progress">
+            <div class="phase-progress-head"><span>LEVEL 1 TARGET</span><strong id="level-progress-value">0 / 66</strong></div>
+            <div class="phase-progress-track" id="level-progress-bar" role="progressbar" aria-label="Level 1 obstacle target" aria-valuemin="0" aria-valuemax="66" aria-valuenow="0">
               <span id="level-progress-fill"></span>
             </div>
           </div>
@@ -133,6 +135,28 @@
           <button class="text-button" id="return-title" type="button">RETURN TO TITLE</button>
         </div>
       </section>
+
+      <section class="level-complete-layer" id="level-complete-layer" aria-labelledby="completion-title" hidden>
+        <div class="completion-card">
+          <div class="completion-kicker">NEXUS ARCADE // PILOT MILESTONE</div>
+          <div class="completion-seal" aria-hidden="true"><span>★</span></div>
+          <h2 id="completion-title"><span>LEVEL 1</span> COMPLETED!</h2>
+          <p class="completion-subtitle">You made it through the neon tunnel.</p>
+          <div class="completion-stats">
+            <div><span>FINAL LEVEL 1 SCORE</span><strong id="completion-score">0</strong><small>PTS</small></div>
+            <div><span>OBSTACLES AVOIDED</span><strong id="completion-obstacles">0</strong></div>
+            <div><span>SUCCESSFUL LANE SWITCHES</span><strong id="completion-switches">0</strong></div>
+            <div><span>REMAINING LIVES</span><strong id="completion-lives">0</strong></div>
+            <div class="completion-percent"><span>COMPLETION</span><strong id="completion-percentage">100%</strong></div>
+          </div>
+          <p class="completion-notice" id="completion-notice" role="status" hidden></p>
+          <div class="completion-actions">
+            <button class="start-button" id="continue-level-two" type="button"><span>CONTINUE TO LEVEL 2</span><span class="button-arrow">↗</span></button>
+            <button class="replay-button" id="replay-level-one" type="button">REPLAY LEVEL 1</button>
+          </div>
+        </div>
+      </section>
+
     </main>
   </body>
 </html>
