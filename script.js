@@ -47,6 +47,14 @@
   const comboIndicator = document.getElementById("combo-indicator");
   const comboIndicatorMultiplier = document.getElementById("combo-indicator-multiplier");
   const comboIndicatorStreak = document.getElementById("combo-indicator-streak");
+  const precisionScoreMetric = document.getElementById("precision-score-metric");
+  const precisionScoreValue = document.getElementById("precision-score-value");
+  const precisionPanel = document.getElementById("precision-panel");
+  const precisionSafeLane = document.getElementById("precision-safe-lane");
+  const precisionSignal = document.getElementById("precision-signal");
+  const precisionHint = document.getElementById("precision-hint");
+  const precisionTrack = document.getElementById("precision-track");
+  const precisionFill = document.getElementById("precision-fill");
   const sequenceAlert = document.getElementById("sequence-alert");
   const targetTracker = document.getElementById("target-tracker");
   const targetSequenceValue = document.getElementById("target-sequence-value");
@@ -78,6 +86,12 @@
     "moving-barrier-reversing", "wide-block", "moving-barrier-slow", "barrier-pair",
     "moving-barrier-reversing", "energy-wall", "moving-barrier-slow", "tall-barrier"
   ];
+  const precisionObstaclePattern = [
+    "barrier", "moving-barrier-reversing", "barrier-pair", "moving-barrier-slow",
+    "cube", "energy-wall", "moving-barrier-reversing", "block",
+    "tall-barrier", "moving-barrier-slow", "wide-block", "barrier-pair"
+  ];
+  const precisionSpawnIntervals = [1320, 1080, 1260, 1040, 1380, 1120, 1300, 1060];
   const combinedChallengeObstaclePattern = [
     "block", "moving-barrier-reversing", "cube", "barrier-pair",
     "energy-wall", "moving-barrier-slow", "wide-block", "barrier",
@@ -129,6 +143,8 @@
   let currentPhase = 1;
   let consecutiveAvoidances = 0;
   let comboToastRemaining = 0;
+  let precisionScore = 0;
+  let precisionTarget = null;
   let sequenceToastRemaining = 0;
   let speedAnimationTimer = 0;
   let obstacles = [];
@@ -977,6 +993,11 @@
     const destination = Math.max(0, Math.min(1, lane + direction));
     if (destination === lane) return;
 
+    if (activeLevel === 2 && currentPhase >= 6 && precisionTarget
+      && precisionTarget.signal === "switch" && destination === precisionTarget.safeLane) {
+      precisionTarget.obstacle.precisionSwitch = true;
+    }
+
     const origin = lane;
     setLane(destination);
     laneTransition = { from: origin, to: destination, elapsed: 0, duration: 230 };
@@ -1041,6 +1062,7 @@
       if (state !== "entering") return;
       state = "tutorial";
       score = 0;
+      resetPrecisionState();
       lane = 0;
       visualLane = 0;
       laneTransition = null;
@@ -1089,6 +1111,7 @@
     avoidedLabel.textContent = "AVOIDED";
     avoidedUnit.hidden = true;
     score = 0;
+    resetPrecisionState();
     lives = 3;
     obstaclesAvoided = 0;
     successfulLaneSwitches = 0;
@@ -1151,14 +1174,19 @@
     if (phaseState.phase !== currentPhase) {
       currentPhase = phaseState.phase;
       if (activeLevel === 2) {
+        const precisionPhase = currentPhase >= 6;
         const combinedChallenge = currentPhase >= 5;
         const fastSwitchPhase = currentPhase >= 4;
-        hudStatus.textContent = combinedChallenge
-          ? `COMBINED THREAT // PHASE ${currentPhase}`
-          : fastSwitchPhase ? `FAST SWITCH // PHASE ${currentPhase}` : `ADVANCED MODE // PHASE ${currentPhase}`;
-        challengeBanner.textContent = combinedChallenge
-          ? `COMBINED CHALLENGE // PHASE ${currentPhase}`
-          : fastSwitchPhase ? `FAST SWITCH // PHASE ${currentPhase}` : "LEVEL 2 // ADVANCED MODE";
+        hudStatus.textContent = precisionPhase
+          ? `PRECISION RUN // PHASE ${currentPhase}`
+          : combinedChallenge
+            ? `COMBINED THREAT // PHASE ${currentPhase}`
+            : fastSwitchPhase ? `FAST SWITCH // PHASE ${currentPhase}` : `ADVANCED MODE // PHASE ${currentPhase}`;
+        challengeBanner.textContent = precisionPhase
+          ? `PRECISION CHALLENGE // PHASE ${currentPhase}`
+          : combinedChallenge
+            ? `COMBINED CHALLENGE // PHASE ${currentPhase}`
+            : fastSwitchPhase ? `FAST SWITCH // PHASE ${currentPhase}` : "LEVEL 2 // ADVANCED MODE";
       } else {
         hudStatus.textContent = `PHASE ${currentPhase} // OBSTACLES CLOSER`;
       }
@@ -1205,10 +1233,12 @@
   function spawnObstacle() {
     // Alternating one-lane hazards and the minimum gap preserve a switch window between impacts.
     const hazardLane = nextObstacleLane;
+    const precisionPhase = activeLevel === 2 && currentPhase >= 6;
     const combinedChallenge = activeLevel === 2 && currentPhase >= 5;
     const fastSwitchPhase = activeLevel === 2 && currentPhase >= 4;
     let pattern = obstaclePattern;
-    if (combinedChallenge) pattern = combinedChallengeObstaclePattern;
+    if (precisionPhase) pattern = precisionObstaclePattern;
+    else if (combinedChallenge) pattern = combinedChallengeObstaclePattern;
     else if (fastSwitchPhase) pattern = fastSwitchObstaclePattern;
     else if (activeLevel === 2) pattern = levelTwoObstaclePattern;
     const obstacle = {
@@ -1242,11 +1272,21 @@
     obstaclePatternIndex += 1;
     const spacingByLevel = activeLevel === 2 ? levelTwoSpacing : phaseSpacing;
     const spacing = spacingByLevel[Math.min(currentPhase - 1, spacingByLevel.length - 1)];
-    nextSpawnDelay = random(spacing.min, spacing.max);
+    if (precisionPhase) {
+      const interval = precisionSpawnIntervals[(obstaclePatternIndex - 1) % precisionSpawnIntervals.length];
+      nextSpawnDelay = random(interval - 40, interval + 40);
+    } else {
+      nextSpawnDelay = random(spacing.min, spacing.max);
+    }
   }
 
   function updateObstacleMotion(obstacle, dt) {
     if (!isMovingBarrier(obstacle)) return;
+    if (activeLevel === 2 && currentPhase >= 6 && obstacle.progress >= .55 && !obstacle.precisionShiftTriggered) {
+      obstacle.motionDirection *= -1;
+      obstacle.precisionShiftTriggered = true;
+      obstacle.directionChangeRemaining = 720;
+    }
     obstacle.directionChangeRemaining = Math.max(0, obstacle.directionChangeRemaining - dt);
     const nextOffset = obstacle.lateralOffset + obstacle.motionDirection * obstacle.motionSpeed * dt;
     if (nextOffset >= obstacle.lateralAmplitude) {
@@ -1383,6 +1423,95 @@
     }
   }
 
+  function setPrecisionSignal(signal, hint, targetKey) {
+    const updateKey = `${targetKey}:${signal}:${hint}`;
+    if (precisionSignal.dataset.key !== updateKey) {
+      precisionSignal.dataset.key = updateKey;
+      precisionSignal.textContent = signal === "ready" ? "GET READY"
+        : signal === "switch" ? "SWITCH NOW!"
+          : signal === "hold" ? "HOLD POSITION"
+            : signal === "late" ? "TOO LATE" : "WAIT";
+      precisionHint.textContent = hint;
+    }
+    precisionPanel.dataset.signal = signal;
+  }
+
+  function updatePrecisionIndicator() {
+    const precisionPhase = activeLevel === 2 && state === "playing" && currentPhase >= 6;
+    precisionScoreMetric.hidden = !precisionPhase;
+    if (!precisionPhase) {
+      precisionPanel.hidden = true;
+      precisionTarget = null;
+      laneMarkers.forEach((marker) => marker.classList.remove("is-precision-safe"));
+      return;
+    }
+
+    if (hazardZone) {
+      precisionPanel.hidden = true;
+      precisionTarget = null;
+      const zoneIsDangerous = hazardZone.phase === "warning" || hazardZone.phase === "active";
+      laneMarkers.forEach((marker, index) => {
+        marker.classList.toggle("is-precision-safe", zoneIsDangerous && index === hazardZone.safeLane);
+      });
+      return;
+    }
+
+    precisionPanel.hidden = false;
+    const target = obstacles.reduce((closest, obstacle) => (
+      !closest || obstacle.progress > closest.progress ? obstacle : closest
+    ), null);
+    if (!target) {
+      precisionTarget = null;
+      precisionSafeLane.textContent = "SAFE LANE --";
+      setPrecisionSignal("wait", "WAIT FOR THE NEXT BARRIER", "none");
+      precisionFill.style.width = "0%";
+      precisionTrack.setAttribute("aria-valuenow", "0");
+      laneMarkers.forEach((marker) => marker.classList.remove("is-precision-safe"));
+      return;
+    }
+
+    const safeLane = target.safeLane === undefined ? 1 - target.lane : target.safeLane;
+    let signal = "wait";
+    if (lane === safeLane) {
+      if (target.progress >= .15) signal = "hold";
+    } else if (target.progress >= .56) {
+      signal = "late";
+    } else if (target.progress >= .24) {
+      signal = "switch";
+    } else if (target.progress >= .15) {
+      signal = "ready";
+    }
+
+    const hint = signal === "ready" ? `PREPARE TO MOVE TO LANE ${safeLane + 1}`
+      : signal === "switch" ? `MOVE TO LANE ${safeLane + 1} NOW`
+        : signal === "hold" ? `LANE ${safeLane + 1} IS CLEAR`
+          : signal === "late" ? `DANGER IN LANE ${target.lane + 1}`
+            : `TRACK THE BARRIER // LANE ${safeLane + 1} IS SAFE`;
+    const targetKey = `${target.sequenceId === undefined ? obstaclePatternIndex : target.sequenceId}:${target.sequenceStep || 0}:${safeLane}`;
+    precisionTarget = { obstacle: target, safeLane, signal };
+    precisionSafeLane.textContent = `SAFE LANE ${safeLane + 1}`;
+    setPrecisionSignal(signal, hint, targetKey);
+
+    const progress = Math.max(0, Math.min(1, target.progress / .77));
+    precisionFill.style.width = `${Math.round(progress * 100)}%`;
+    precisionTrack.setAttribute("aria-valuenow", String(Math.round(progress * 100)));
+    const shouldPulseLane = signal === "ready" || signal === "switch";
+    laneMarkers.forEach((marker, index) => {
+      marker.classList.toggle("is-precision-safe", shouldPulseLane && index === safeLane);
+    });
+  }
+
+  function resetPrecisionState() {
+    precisionScore = 0;
+    precisionScoreValue.textContent = "0000";
+    precisionScoreMetric.hidden = true;
+    precisionPanel.hidden = true;
+    precisionPanel.dataset.signal = "wait";
+    precisionSignal.dataset.key = "";
+    precisionTarget = null;
+    laneMarkers.forEach((marker) => marker.classList.remove("is-precision-safe"));
+  }
+
   function recordTargetSequenceOutcome(obstacle, avoided) {
     if (activeLevel !== 2 || obstacle.sequenceId === undefined) return 0;
     const sequence = targetSequences.get(obstacle.sequenceId);
@@ -1427,12 +1556,17 @@
     const avoidancePoints = 10 * comboMultiplier;
     const comboMilestone = consecutiveAvoidances === 3 || consecutiveAvoidances === 5;
     const sequenceBonus = recordTargetSequenceOutcome(obstacle, true);
-    score += avoidancePoints + sequenceBonus;
+    const precisionAward = activeLevel === 2 && currentPhase >= 6 && obstacle.precisionSwitch ? 100 : 0;
+    const precisionBonus = precisionAward > 0 ? 25 : 0;
+    score += avoidancePoints + sequenceBonus + precisionBonus;
+    precisionScore += precisionAward;
+    precisionScoreValue.textContent = String(precisionScore).padStart(4, "0");
     scoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
-    challengeAlertText.textContent = consecutiveAvoidances === 1
-      ? "OBSTACLE AVOIDED!"
-      : `${comboMultiplier}X AVOIDED!`;
-    challengeReward.textContent = `+${avoidancePoints} POINTS`;
+    challengeAlertText.textContent = precisionAward > 0
+      ? "PERFECT TIMING!"
+      : consecutiveAvoidances === 1 ? "OBSTACLE AVOIDED!" : `${comboMultiplier}X AVOIDED!`;
+    challengeReward.textContent = `+${avoidancePoints + precisionBonus} POINTS`
+      + (precisionAward > 0 ? ` // +${precisionAward} PRECISION` : "");
     challengeAlert.className = "challenge-alert is-success";
     challengeReward.hidden = false;
     challengeAlert.hidden = false;
@@ -1573,6 +1707,7 @@
     challengeBanner.textContent = "LEVEL 2 // ADVANCED MODE";
     hudStatus.textContent = "LEVEL 2 // ADVANCED MODE";
     score = 0;
+    resetPrecisionState();
     lives = 3;
     obstaclesAvoided = 0;
     successfulLaneSwitches = 0;
@@ -1672,6 +1807,7 @@
     hazardZoneAlert.hidden = true;
     hazardZoneAlert.dataset.phase = "";
     score = 0;
+    resetPrecisionState();
     scorePanel.hidden = true;
     speedIndicator.hidden = true;
     window.clearTimeout(speedAnimationTimer);
@@ -1708,6 +1844,7 @@
           <li><span class="instruction-key">COMBO</span><span>Successful avoids earn 10 points; 3 in a row earns 3× points and 5 earns 5×. A collision resets the streak.</span></li>
           <li><span class="instruction-key">FAST PHASE</span><span>Level 2 Phase 4 increases speed, closes obstacle gaps and adds moving barriers.</span></li>
           <li><span class="instruction-key">COMBINED</span><span>Level 2 Phase 5 mixes static, moving and timed hazards; follow the cyan targets and warning markers.</span></li>
+          <li><span class="instruction-key">TIMING</span><span>Level 2 Phase 6 uses WAIT, GET READY and SWITCH NOW signals. Switch in the window for precision points.</span></li>
           <li><span class="instruction-key">DODGE</span><span>Switch before the obstacle reaches the player.</span></li>
           <li><span class="instruction-key">SURVIVE</span><span>The tunnel gets faster the farther you travel.</span></li>
         </ul>`;
@@ -1855,6 +1992,7 @@
     updateGame(dt);
     updateLaneTransition(dt);
     updateTargetTracker();
+    updatePrecisionIndicator();
     drawBackground(now, dt);
     requestAnimationFrame(frame);
   }

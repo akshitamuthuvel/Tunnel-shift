@@ -96,6 +96,22 @@
             <strong id="combo-indicator-multiplier">3X</strong>
             <span id="combo-indicator-streak">3 SUCCESSFUL AVOIDANCES</span>
           </div>
+          <div class="score-metric precision-score-metric" id="precision-score-metric" hidden>
+            <span class="hud-label">PRECISION</span><strong id="precision-score-value">0000</strong><small>PTS</small>
+          </div>
+          <section class="precision-panel" id="precision-panel" aria-label="Precision timing window" hidden>
+            <div class="precision-window-heading">
+              <span>PRECISION WINDOW</span><strong id="precision-safe-lane">SAFE LANE --</strong>
+            </div>
+            <div class="precision-prompt-row">
+              <strong id="precision-signal">WAIT</strong><small id="precision-hint">TRACK THE NEXT BARRIER</small>
+            </div>
+            <div class="precision-track" id="precision-track" role="progressbar" aria-label="Obstacle timing window" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span id="precision-fill"></span>
+              <i class="precision-ready-marker"></i><i class="precision-switch-marker"></i>
+            </div>
+            <div class="precision-track-labels"><span>READY</span><span>SWITCH</span><span>IMPACT</span></div>
+          </section>
           <div class="phase-progress">
             <div class="phase-progress-head"><span>PHASE PROGRESS</span><strong id="phase-progress-value">0%</strong></div>
             <div class="phase-progress-track" id="phase-progress-bar" role="progressbar" aria-label="Progress through current phase" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
