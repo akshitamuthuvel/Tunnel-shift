@@ -12,6 +12,11 @@
   const lifeCount = document.getElementById("life-count");
   const avoidedCount = document.getElementById("avoided-count");
   const phaseValue = document.getElementById("phase-value");
+  const phaseProgressBar = document.getElementById("phase-progress-bar");
+  const phaseProgressFill = document.getElementById("phase-progress-fill");
+  const phaseProgressValue = document.getElementById("phase-progress-value");
+  const speedIndicator = document.getElementById("speed-indicator");
+  const speedValue = document.getElementById("speed-value");
   const hudStatus = document.getElementById("hud-status");
   const challengeAlert = document.getElementById("challenge-alert");
   const challengeAlertText = document.getElementById("challenge-alert-text");
@@ -179,12 +184,14 @@
     ctx.shadowBlur = 0;
 
     const streakCount = state === "playing" ? 22 : state === "tutorial" ? 3 : 13;
-    for (let i = 0; i < streakCount; i++) {
-      const angle = (i / streakCount) * Math.PI * 2;
-      const speedFactor = state === "playing" ? 1.7 : state === "tutorial" ? .12 : .75;
+    const speedRatio = state === "playing" ? speed / .00021 : 1;
+    const activeStreakCount = state === "playing" ? Math.min(34, streakCount + Math.floor(Math.max(0, speedRatio - 1) * 12)) : streakCount;
+    for (let i = 0; i < activeStreakCount; i++) {
+      const angle = (i / activeStreakCount) * Math.PI * 2;
+      const speedFactor = state === "playing" ? 1.7 * speedRatio : state === "tutorial" ? .12 : .75;
       const progress = ((elapsed * speedFactor * .00042 + i * .137) % 1);
       const start = minSide * (.12 + progress * .07);
-      const end = start + 10 + progress * (state === "playing" ? 140 : 75);
+      const end = start + 10 + progress * (state === "playing" ? 140 * speedRatio : 75);
       const x1 = centerX + Math.cos(angle) * start;
       const y1 = centerY + Math.sin(angle) * start;
       const x2 = centerX + Math.cos(angle) * end;
@@ -235,7 +242,7 @@
       ctx.stroke();
     }
 
-    const rungPhase = (elapsed * (state === "tutorial" ? .000025 : .00014)) % 1;
+    const rungPhase = (elapsed * (state === "playing" ? speed : state === "tutorial" ? .000025 : .00014)) % 1;
     for (let index = 0; index < 6; index++) {
       const progress = (index / 6 + rungPhase) % 1;
       const perspective = progress * progress;
@@ -545,6 +552,7 @@
       gameOverLayer.hidden = true;
       scoreValue.textContent = "0000";
       scorePanel.hidden = true;
+      speedIndicator.hidden = true;
       challengeAlert.hidden = true;
       collisionAlertRemaining = 0;
       comboAlert.hidden = true;
@@ -567,6 +575,7 @@
     orientationPanel.hidden = true;
     tutorialLanes.hidden = true;
     scorePanel.hidden = false;
+    speedIndicator.hidden = false;
     score = 0;
     lives = 3;
     obstaclesAvoided = 0;
@@ -578,18 +587,57 @@
     scoreValue.textContent = "0000";
     lifeCount.textContent = String(lives);
     avoidedCount.textContent = "0";
-    phaseValue.textContent = "PHASE 1";
     hudStatus.textContent = "PHASE 1 // PATTERN ACTIVE";
     spawnClock = 0;
     collisionAlertRemaining = 0;
     challengeAlert.hidden = true;
-    speed = difficulty === "relaxed" ? .00022 : difficulty === "expert" ? .00026 : .00024;
+    currentPhase = 1;
+    updatePhaseDisplay();
+    speed = getBaseSpeed();
+    speedIndicator.classList.remove("is-boosting");
+    updateSpeed();
     obstacles = [];
     spawnObstacle();
   }
 
-  function getPhase() {
-    return obstaclesAvoided < 4 ? 1 : obstaclesAvoided < 10 ? 2 : 3;
+  function getPhaseState() {
+    if (obstaclesAvoided < 4) return { phase: 1, progress: obstaclesAvoided / 4 };
+    if (obstaclesAvoided < 10) return { phase: 2, progress: (obstaclesAvoided - 4) / 6 };
+    const laterAvoidances = obstaclesAvoided - 10;
+    return { phase: 3 + Math.floor(laterAvoidances / 8), progress: (laterAvoidances % 8) / 8 };
+  }
+
+  function getBaseSpeed() {
+    return difficulty === "relaxed" ? .00019 : difficulty === "expert" ? .00023 : .00021;
+  }
+
+  function getTargetSpeed() {
+    const phaseState = getPhaseState();
+    return Math.min(getBaseSpeed() + ((phaseState.phase - 1 + phaseState.progress) * .000008), .00032);
+  }
+
+  function updatePhaseDisplay() {
+    const phaseState = getPhaseState();
+    if (phaseState.phase !== currentPhase) {
+      currentPhase = phaseState.phase;
+      hudStatus.textContent = `PHASE ${currentPhase} // OBSTACLES CLOSER`;
+    }
+    phaseValue.textContent = `PHASE ${currentPhase}`;
+    const percent = Math.floor(phaseState.progress * 100);
+    phaseProgressValue.textContent = `${percent}%`;
+    phaseProgressFill.style.width = `${percent}%`;
+    phaseProgressBar.setAttribute("aria-valuenow", String(percent));
+  }
+
+  function updateSpeed() {
+    const targetSpeed = getTargetSpeed();
+    const speedIncreased = targetSpeed > speed + .0000000001;
+    speed = targetSpeed;
+    speedValue.textContent = `${(speed / getBaseSpeed()).toFixed(3)}x`;
+    if (!speedIncreased) return;
+    speedIndicator.classList.remove("is-boosting");
+    void speedIndicator.offsetWidth;
+    speedIndicator.classList.add("is-boosting");
   }
 
   function spawnObstacle() {
@@ -599,7 +647,7 @@
       progress: 0
     });
     nextObstacleLane = 1 - nextObstacleLane;
-    const spacing = phaseSpacing[currentPhase - 1];
+    const spacing = phaseSpacing[Math.min(currentPhase - 1, phaseSpacing.length - 1)];
     nextSpawnDelay = random(spacing.min, spacing.max);
   }
 
@@ -609,12 +657,7 @@
     obstaclesAvoided += 1;
     avoidedCount.textContent = String(obstaclesAvoided);
     consecutiveAvoidances += 1;
-    const phase = getPhase();
-    if (phase !== currentPhase) {
-      currentPhase = phase;
-      phaseValue.textContent = `PHASE ${currentPhase}`;
-      hudStatus.textContent = `PHASE ${currentPhase} // OBSTACLES CLOSER`;
-    }
+    updatePhaseDisplay();
     if (consecutiveAvoidances >= 3 && consecutiveAvoidances % 3 === 0) {
       comboAlert.textContent = `${consecutiveAvoidances}X COMBO!`;
       comboAlert.hidden = false;
@@ -659,6 +702,7 @@
     obstacles = [];
     score = 0;
     scorePanel.hidden = true;
+    speedIndicator.hidden = true;
     challengeAlert.hidden = true;
     collisionAlertRemaining = 0;
     comboAlert.hidden = true;
@@ -752,8 +796,7 @@
     }
 
     if (state !== "playing") return;
-    const intensity = difficulty === "relaxed" ? .00022 : difficulty === "expert" ? .00026 : .00024;
-    speed = Math.min(intensity + (currentPhase - 1) * .000015 + Math.floor(score / 2500) * .000002, .00032);
+    updateSpeed();
     score += dt * speed * 17;
     scoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
     velocityReadout.textContent = `${(1 + score / 2400).toFixed(2)} C`;

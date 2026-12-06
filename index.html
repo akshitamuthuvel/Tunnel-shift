@@ -58,11 +58,21 @@
           <div class="hud-center"><span class="live-dot"></span><span id="hud-status">TWO-LANE FLIGHT TUTORIAL</span></div>
           <button class="hud-exit" id="exit-game" type="button" aria-label="Return to title">ESC <span>EXIT</span></button>
         </div>
+        <div class="speed-indicator" id="speed-indicator" aria-label="Current speed" hidden>
+          <span>SPEED</span><strong id="speed-value">1.00x</strong>
+          <small id="speed-up-toast" aria-hidden="true">SPEED UP</small>
+        </div>
         <aside class="score-panel" id="score-panel" aria-label="Run stats" hidden>
           <div class="score-metric" id="score-chip"><span class="hud-label">SCORE</span><strong id="score-value">0000</strong><small>PTS</small></div>
           <div class="score-metric lives-chip" id="lives-chip"><span class="hud-label">LIVES</span><strong id="life-count">3</strong></div>
           <div class="score-metric"><span class="hud-label">AVOIDED</span><strong id="avoided-count">0</strong></div>
           <div class="score-metric"><span class="hud-label">PHASE</span><strong id="phase-value">PHASE 1</strong></div>
+          <div class="phase-progress">
+            <div class="phase-progress-head"><span>PHASE PROGRESS</span><strong id="phase-progress-value">0%</strong></div>
+            <div class="phase-progress-track" id="phase-progress-bar" role="progressbar" aria-label="Progress through current phase" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span id="phase-progress-fill"></span>
+            </div>
+          </div>
         </aside>
         <div class="challenge-alert" id="challenge-alert" role="status" aria-live="polite" hidden>
           <span id="challenge-alert-text">OBSTACLE AHEAD!</span>
