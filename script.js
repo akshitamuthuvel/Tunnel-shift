@@ -8,7 +8,8 @@
   const startButton = document.getElementById("start-button");
   const hud = document.getElementById("game-hud");
   const scoreValue = document.getElementById("score-value");
-  const laneMarkers = Array.from(document.querySelectorAll(".lane-indicator i"));
+  const laneMarkers = Array.from(document.querySelectorAll(".lane-tag"));
+  const orientationPanel = document.getElementById("orientation-panel");
   const velocityReadout = document.getElementById("velocity-readout");
   const modalLayer = document.getElementById("modal-layer");
   const modalTitle = document.getElementById("modal-title");
@@ -23,7 +24,9 @@
   let lastTime = 0;
   let elapsed = 0;
   let state = "intro";
-  let lane = 1;
+  let lane = 0;
+  let orientationRemaining = 0;
+  let orientationHideTimer = 0;
   let score = 0;
   let speed = 0.00026;
   let spawnClock = 0;
@@ -74,8 +77,6 @@
     const centerX = width * .5;
     const centerY = height * .48;
     const minSide = Math.min(width, height);
-    const gameSpeed = state === "playing" ? speed * 1.6 : .00022;
-    const tunnelRate = (reducedMotion ? .00007 : gameSpeed) * dt;
     const bg = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, Math.max(width, height) * .75);
     bg.addColorStop(0, "#121631");
     bg.addColorStop(.38, "#0b1024");
@@ -119,7 +120,7 @@
     const maxH = Math.min(height * .85, minSide * 1.02);
     const aspect = maxW / maxH;
     const count = 15;
-    const phase = (elapsed * (state === "playing" ? speed : .00017)) % 1;
+    const phase = (elapsed * (state === "playing" ? speed : state === "orientation" ? .000075 : .00017)) % 1;
     for (let i = count - 1; i >= 0; i--) {
       const z = ((i / count + phase) % 1);
       const depth = .035 + z * .965;
@@ -144,10 +145,10 @@
     }
     ctx.shadowBlur = 0;
 
-    const streakCount = state === "playing" ? 22 : 13;
+    const streakCount = state === "playing" ? 22 : state === "orientation" ? 5 : 13;
     for (let i = 0; i < streakCount; i++) {
       const angle = (i / streakCount) * Math.PI * 2;
-      const speedFactor = state === "playing" ? 1.7 : .75;
+      const speedFactor = state === "playing" ? 1.7 : state === "orientation" ? .3 : .75;
       const progress = ((elapsed * speedFactor * .00042 + i * .137) % 1);
       const start = minSide * (.12 + progress * .07);
       const end = start + 10 + progress * (state === "playing" ? 140 : 75);
@@ -166,13 +167,55 @@
       ctx.stroke();
     }
 
-    if (state === "playing") drawObstacles(centerX, centerY, minSide);
+    if (state === "orientation" || state === "playing") {
+      drawLaneGuides(centerX, centerY, minSide);
+      if (state === "playing") drawObstacles(centerX, centerY, minSide);
+      drawPlayer(centerX, minSide);
+    }
     ctx.globalAlpha = 1;
   }
 
   function laneX(index, y, centerX) {
-    const spread = Math.min(width * .12, 120) * (y / height);
-    return centerX + (index - 1) * spread;
+    const totalLaneWidth = Math.min(width * .36, 380) * (y / height);
+    return centerX + (index === 0 ? -.25 : .25) * totalLaneWidth;
+  }
+
+  function drawLaneGuides(centerX, centerY, minSide) {
+    const horizonY = centerY + height * .035;
+    const foregroundY = height * .97;
+    const laneWidth = Math.min(width * .36, 380);
+    ctx.save();
+    ctx.lineWidth = Math.max(1, minSide / 700);
+    ctx.shadowColor = "#4deeff";
+    ctx.shadowBlur = 12;
+
+    for (const boundary of [-.5, 0, .5]) {
+      const gradient = ctx.createLinearGradient(0, horizonY, 0, foregroundY);
+      gradient.addColorStop(0, "rgba(77, 228, 255, .05)");
+      gradient.addColorStop(.52, boundary === 0 ? "rgba(93, 239, 255, .3)" : "rgba(93, 206, 255, .2)");
+      gradient.addColorStop(1, boundary === 0 ? "rgba(96, 250, 255, .8)" : "rgba(93, 206, 255, .53)");
+      ctx.strokeStyle = gradient;
+      ctx.beginPath();
+      ctx.moveTo(centerX + boundary * laneWidth * .12, horizonY);
+      ctx.lineTo(centerX + boundary * laneWidth, foregroundY);
+      ctx.stroke();
+    }
+
+    const rungPhase = (elapsed * (state === "orientation" ? .00006 : .00014)) % 1;
+    for (let index = 0; index < 6; index++) {
+      const progress = (index / 6 + rungPhase) % 1;
+      const perspective = progress * progress;
+      const y = horizonY + (foregroundY - horizonY) * perspective;
+      const halfWidth = laneWidth * (.12 + perspective * .38);
+      ctx.strokeStyle = `rgba(91, 223, 255, ${.06 + perspective * .14})`;
+      ctx.lineWidth = .7 + perspective;
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.moveTo(centerX - halfWidth, y);
+      ctx.lineTo(centerX + halfWidth, y);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawObstacles(centerX, centerY, minSide) {
@@ -195,15 +238,34 @@
       ctx.strokeRect(-size / 2, -size / 2, size, size);
       ctx.restore();
     }
+  }
 
+  function drawPlayer(centerX, minSide) {
+    const playerY = height * .79;
+    const playerScale = Math.min(1, minSide / 650);
     const x = laneX(lane, playerY, centerX);
     const shipSize = 21 * playerScale;
+    const trailLength = (31 + Math.sin(elapsed * .012) * 5) * playerScale;
     ctx.save();
     ctx.translate(x, playerY);
+    const trail = ctx.createLinearGradient(0, shipSize * .45, 0, shipSize * .45 + trailLength);
+    trail.addColorStop(0, "rgba(69, 244, 255, .65)");
+    trail.addColorStop(.35, "rgba(46, 156, 255, .3)");
+    trail.addColorStop(1, "rgba(52, 124, 255, 0)");
+    ctx.fillStyle = trail;
+    ctx.shadowColor = "#48dfff";
+    ctx.shadowBlur = 15;
+    ctx.beginPath();
+    ctx.moveTo(-shipSize * .2, shipSize * .38);
+    ctx.lineTo(shipSize * .2, shipSize * .38);
+    ctx.lineTo(shipSize * .34, shipSize * .45 + trailLength);
+    ctx.lineTo(-shipSize * .34, shipSize * .45 + trailLength);
+    ctx.closePath();
+    ctx.fill();
     ctx.shadowColor = "#65f8ff";
-    ctx.shadowBlur = 24;
-    ctx.fillStyle = "rgba(76, 241, 255, .22)";
-    ctx.strokeStyle = "#a3ffff";
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = "rgba(54, 194, 255, .48)";
+    ctx.strokeStyle = "#a3faff";
     ctx.lineWidth = 1.7;
     ctx.beginPath();
     ctx.moveTo(0, -shipSize * 1.3);
@@ -213,21 +275,23 @@
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#ff6bdf";
+    ctx.fillStyle = "#7ffbff";
+    ctx.shadowColor = "#48eaff";
+    ctx.shadowBlur = 14;
     ctx.beginPath();
-    ctx.ellipse(0, shipSize * .75, shipSize * .2, shipSize * .55, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, shipSize * .53, shipSize * .13, shipSize * .24, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
   function setLane(nextLane) {
-    lane = Math.max(0, Math.min(2, nextLane));
+    lane = Math.max(0, Math.min(1, nextLane));
     laneMarkers.forEach((marker, index) => marker.classList.toggle("active", index === lane));
     playTone(440 + lane * 90, .055, "sine", .035);
   }
 
   function beginGame() {
-    if (state === "entering" || state === "playing") return;
+    if (state === "entering" || state === "orientation" || state === "playing") return;
     state = "entering";
     gameOverLayer.hidden = true;
     shell.classList.add("is-entering");
@@ -235,10 +299,11 @@
     playTone(180, .35, "sawtooth", .05);
     window.setTimeout(() => {
       if (state !== "entering") return;
-      state = "playing";
+      state = "orientation";
       score = 0;
-      lane = 1;
+      lane = 0;
       spawnClock = 0;
+      orientationRemaining = 8000;
       obstacles = [];
       speed = difficulty === "relaxed" ? .0002 : difficulty === "expert" ? .00034 : .00026;
       shell.classList.remove("is-entering");
@@ -247,7 +312,10 @@
       hud.hidden = false;
       gameOverLayer.hidden = true;
       scoreValue.textContent = "0000";
-      setLane(1);
+      orientationPanel.hidden = false;
+      orientationPanel.classList.remove("is-dismissed");
+      window.clearTimeout(orientationHideTimer);
+      setLane(0);
       lastTime = performance.now();
     }, reducedMotion ? 20 : 850);
   }
@@ -277,7 +345,7 @@
       modalTitle.textContent = "HOW TO PLAY";
       modalContent.innerHTML = `
         <ul class="instructions-list">
-          <li><span class="instruction-key">← →</span><span>Shift between the three tunnel lanes.</span></li>
+          <li><span class="instruction-key">← →</span><span>Shift between the two tunnel lanes.</span></li>
           <li><span class="instruction-key">A / D</span><span>Use the left and right keys as an alternative.</span></li>
           <li><span class="instruction-key">DODGE</span><span>Keep clear of the glowing magenta gates.</span></li>
           <li><span class="instruction-key">SURVIVE</span><span>The tunnel gets faster the farther you travel.</span></li>
@@ -339,6 +407,18 @@
   }
 
   function updateGame(dt) {
+    if (state === "orientation") {
+      orientationRemaining -= dt;
+      if (orientationRemaining <= 0) {
+        state = "playing";
+        orientationPanel.classList.add("is-dismissed");
+        orientationHideTimer = window.setTimeout(() => {
+          orientationPanel.hidden = true;
+        }, reducedMotion ? 0 : 650);
+        spawnClock = 0;
+      }
+      return;
+    }
     if (state !== "playing") return;
     const intensity = difficulty === "relaxed" ? .0002 : difficulty === "expert" ? .00035 : .00026;
     speed = Math.min(intensity + score * .000000012, intensity * 2.2);
@@ -348,7 +428,7 @@
     spawnClock += dt;
     if (spawnClock > 1150) {
       spawnClock = 0;
-      obstacles.push({ lane: Math.floor(random(0, 3)), progress: 0 });
+      obstacles.push({ lane: Math.floor(random(0, 2)), progress: 0 });
     }
     for (const obstacle of obstacles) {
       obstacle.progress += dt * speed * 2.15;
@@ -383,11 +463,11 @@
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       if (!modalLayer.hidden) closeModal();
-      else if (state === "playing") returnToTitle();
+      else if (state === "playing" || state === "orientation") returnToTitle();
       else if (state === "over") returnToTitle();
       return;
     }
-    if (state !== "playing") return;
+    if (state !== "playing" && state !== "orientation") return;
     if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
       event.preventDefault();
       setLane(lane - 1);
@@ -398,6 +478,6 @@
   });
   window.addEventListener("resize", resize);
   resize();
-  laneMarkers[1].classList.add("active");
+  laneMarkers[0].classList.add("active");
   requestAnimationFrame(frame);
 })();

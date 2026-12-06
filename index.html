@@ -59,7 +59,15 @@
           <div class="hud-center"><span class="live-dot"></span> TUNNEL RUN IN PROGRESS</div>
           <button class="hud-exit" id="exit-game" type="button" aria-label="Return to title">ESC <span>EXIT</span></button>
         </div>
-        <div class="lane-indicator" aria-label="Current lane"><i></i><i></i><i></i></div>
+        <div class="orientation-panel" id="orientation-panel" aria-live="polite">
+          <span class="orientation-label"><i></i> SAFE FLIGHT // NO OBSTACLES</span>
+          <p>Welcome, Pilot! Your journey begins now.</p>
+          <span class="orientation-help">USE ← → OR A / D TO CHANGE LANES</span>
+        </div>
+        <div class="lane-indicator" aria-label="Current lane">
+          <span class="lane-tag active" data-lane="0">LANE 1</span>
+          <span class="lane-tag" data-lane="1">LANE 2</span>
+        </div>
         <div class="game-bottom-hint">← &nbsp; SHIFT LANES &nbsp; →</div>
       </section>
 
