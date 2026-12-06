@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#070714">
+    <meta name="description" content="Switch lanes. Dodge obstacles. Survive the tunnel.">
+    <title>Tunnel Shift</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell" id="game-shell">
+      <canvas id="tunnel-canvas" aria-hidden="true"></canvas>
+      <div class="screen-vignette" aria-hidden="true"></div>
+      <div class="scanlines" aria-hidden="true"></div>
+
+      <div class="topline" aria-hidden="true">
+        <span class="brand-mark"><span></span> NEXUS&nbsp; ARCADE</span>
+        <span class="system-status"><i></i> SYSTEM ONLINE</span>
+      </div>
+
+      <section class="intro-screen" id="intro-screen" aria-labelledby="game-title">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-line"></span> A HIGH-SPEED NEON RUNNER <span class="eyebrow-line"></span></div>
+          <h1 id="game-title"><span>TUNNEL</span><span class="title-shift">SHIFT</span></h1>
+          <p class="subtitle">Switch Lanes. Dodge Obstacles. Survive the Tunnel.</p>
+          <div class="title-rule"><span></span><i></i><span></span></div>
+          <button class="start-button" id="start-button" type="button">
+            <span class="button-icon" aria-hidden="true">▶</span>
+            <span>START GAME</span>
+            <span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+          <p class="key-hint"><kbd>←</kbd><kbd>→</kbd> OR <kbd>A</kbd><kbd>D</kbd> TO SHIFT LANES</p>
+        </div>
+        <div class="side-label side-label-left" aria-hidden="true">FLIGHT PATH <span>///</span> 001</div>
+        <div class="side-label side-label-right" aria-hidden="true">VELOCITY <span id="velocity-readout">0.00 C</span></div>
+        <div class="bottom-meta" aria-hidden="true"><span>SECTOR 07 — THE DEEP</span><span>ENDLESS RUN // BUILD 01</span></div>
+      </section>
+
+      <nav class="utility-nav" aria-label="Game options">
+        <button class="utility-button" id="instructions-button" type="button">
+          <span class="utility-icon">?</span><span>HOW TO PLAY</span>
+        </button>
+        <button class="utility-button" id="settings-button" type="button">
+          <span class="utility-icon">⚙</span><span>SETTINGS</span>
+        </button>
+        <button class="utility-button sound-button" id="sound-button" type="button" aria-pressed="false">
+          <span class="utility-icon sound-glyph">◖</span><span>SOUND OFF</span>
+        </button>
+      </nav>
+
+      <section class="game-hud" id="game-hud" aria-live="polite" hidden>
+        <div class="hud-top">
+          <div class="hud-chip"><span class="hud-label">DISTANCE</span><strong id="score-value">0000</strong><small>m</small></div>
+          <div class="hud-center"><span class="live-dot"></span> TUNNEL RUN IN PROGRESS</div>
+          <button class="hud-exit" id="exit-game" type="button" aria-label="Return to title">ESC <span>EXIT</span></button>
+        </div>
+        <div class="lane-indicator" aria-label="Current lane"><i></i><i></i><i></i></div>
+        <div class="game-bottom-hint">← &nbsp; SHIFT LANES &nbsp; →</div>
+      </section>
+
+      <section class="modal-layer" id="modal-layer" hidden>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+          <button class="modal-close" id="modal-close" type="button" aria-label="Close dialog">×</button>
+          <div class="modal-kicker">TUNNEL SHIFT // PILOT BRIEFING</div>
+          <h2 id="modal-title">HOW TO PLAY</h2>
+          <div id="modal-content"></div>
+        </div>
+      </section>
+
+      <section class="game-over-layer" id="game-over-layer" hidden>
+        <div class="game-over-card">
+          <div class="modal-kicker">SIGNAL LOST // RUN COMPLETE</div>
+          <h2>RUN <span>ENDED</span></h2>
+          <p>Distance travelled <strong id="final-score">0 m</strong></p>
+          <button class="start-button compact" id="retry-button" type="button"><span>RUN IT BACK</span><span class="button-arrow">↗</span></button>
+          <button class="text-button" id="return-title" type="button">RETURN TO TITLE</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
