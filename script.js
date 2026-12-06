@@ -9,8 +9,12 @@
   const hud = document.getElementById("game-hud");
   const scorePanel = document.getElementById("score-panel");
   const scoreValue = document.getElementById("score-value");
+  const previousScoreMetric = document.getElementById("previous-score-metric");
+  const previousScoreValue = document.getElementById("previous-score-value");
   const lifeCount = document.getElementById("life-count");
   const avoidedCount = document.getElementById("avoided-count");
+  const avoidedLabel = document.getElementById("avoided-label");
+  const avoidedUnit = document.getElementById("avoided-unit");
   const phaseValue = document.getElementById("phase-value");
   const phaseProgressBar = document.getElementById("phase-progress-bar");
   const phaseProgressFill = document.getElementById("phase-progress-fill");
@@ -22,6 +26,11 @@
   const speedIndicator = document.getElementById("speed-indicator");
   const speedValue = document.getElementById("speed-value");
   const challengeBanner = document.getElementById("challenge-banner");
+  const advancedModeLabel = document.getElementById("advanced-mode-label");
+  const level2IntroLayer = document.getElementById("level2-intro-layer");
+  const level2IntroContinue = document.getElementById("level2-intro-continue");
+  const level2IntroScore = document.getElementById("level2-intro-score");
+  const level2IntroProgress = document.getElementById("level2-intro-progress");
   const levelCompleteLayer = document.getElementById("level-complete-layer");
   const level2Button = document.getElementById("level2-button");
   const introStorageNotice = document.getElementById("intro-storage-notice");
@@ -65,6 +74,9 @@
   let state = "intro";
   let activeLevel = 1;
   let levelTwoUnlocked = false;
+  let previousLevelOneScore = null;
+  let level2IntroRemaining = 0;
+  let playerEntranceProgress = 1;
   let lane = 0;
   let visualLane = 0;
   let laneTransition = null;
@@ -138,7 +150,8 @@
       return;
     }
     const bg = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, Math.max(width, height) * .75);
-    const advanced = state === "playing" && activeLevel === 2;
+    const advanced = activeLevel === 2 && state !== "intro" && state !== "completed";
+    const activeRun = state === "playing" || state === "level2Intro";
     bg.addColorStop(0, advanced ? "#17123c" : "#17142f");
     bg.addColorStop(.38, advanced ? "#101744" : "#0c1028");
     bg.addColorStop(1, advanced ? "#09091c" : "#060611");
@@ -163,15 +176,15 @@
     ctx.globalAlpha = 1;
 
     for (const particle of particles) {
-      const particleSpeed = .012 + (state === "playing" ? speed * 24 : 0);
+      const particleSpeed = .012 + (activeRun ? speed * 24 : 0);
       const drift = (now * particleSpeed * particle.depth + particle.phase * 30) % (height + 40);
       const pY = (particle.y + drift) % (height + 40) - 20;
       const pX = particle.x + Math.sin(now * .0007 + particle.phase) * 18;
-      const alpha = .18 + .44 * particle.depth;
+      const alpha = advanced ? .23 + .5 * particle.depth : .18 + .44 * particle.depth;
       const tint = particleTints[Math.floor((now * .001 + particle.phase) % particleTints.length)];
       ctx.fillStyle = `rgba(${tint}, ${alpha})`;
       ctx.shadowColor = `rgb(${tint})`;
-      ctx.shadowBlur = particle.size * 5;
+      ctx.shadowBlur = particle.size * (advanced ? 8 : 5);
       ctx.beginPath();
       ctx.arc(pX, pY, particle.size, 0, Math.PI * 2);
       ctx.fill();
@@ -183,8 +196,9 @@
     const maxH = Math.min(height * .85, minSide * 1.02);
     const aspect = maxW / maxH;
     const count = advanced ? 19 : 15;
-    const tunnelSpeed = state === "playing" ? speed : state === "tutorial" ? .000035 : .00017;
+    const tunnelSpeed = activeRun ? speed : state === "tutorial" ? .000035 : .00017;
     const phase = (elapsed * tunnelSpeed) % 1;
+    const advancedHues = [190, 216, 267, 315];
     for (let i = count - 1; i >= 0; i--) {
       const z = ((i / count + phase) % 1);
       const depth = .035 + z * .965;
@@ -193,7 +207,9 @@
       const boxH = boxW / aspect;
       const y = centerY + Math.sin(elapsed * .00045 + z * 4) * depth * 8;
       const alpha = .12 + depth * .62;
-      const hue = 184 + Math.sin(i * .49 + elapsed * .0002) * (advanced ? 76 : 54);
+      const hue = advanced
+        ? advancedHues[(i + Math.floor(elapsed * .00025)) % advancedHues.length] + Math.sin(i + elapsed * .0005) * 5
+        : 184 + Math.sin(i * .49 + elapsed * .0002) * 54;
       ctx.strokeStyle = `hsla(${hue}, 95%, ${55 + depth * 16}%, ${alpha})`;
       ctx.lineWidth = .7 + depth * 2.2;
       ctx.shadowColor = i % 3 === 0 ? "#cf4dff" : "#43eaff";
@@ -208,16 +224,17 @@
       }
     }
     ctx.shadowBlur = 0;
+    if (advanced) drawAdvancedTunnelEffects(centerX, centerY, minSide, now, maxW, maxH, tunnelInset, phase);
 
-    const streakCount = state === "playing" ? (advanced ? 30 : 22) : state === "tutorial" ? 3 : 13;
-    const speedRatio = state === "playing" ? speed / .00021 : 1;
-    const activeStreakCount = state === "playing" ? Math.min(42, streakCount + Math.floor(Math.max(0, speedRatio - 1) * 12)) : streakCount;
+    const streakCount = activeRun ? (advanced ? 34 : 22) : state === "tutorial" ? 3 : 13;
+    const speedRatio = activeRun ? speed / .00021 : 1;
+    const activeStreakCount = activeRun ? Math.min(46, streakCount + Math.floor(Math.max(0, speedRatio - 1) * 12)) : streakCount;
     for (let i = 0; i < activeStreakCount; i++) {
       const angle = (i / activeStreakCount) * Math.PI * 2;
-      const speedFactor = state === "playing" ? 1.7 * speedRatio : state === "tutorial" ? .12 : .75;
+      const speedFactor = activeRun ? 1.7 * speedRatio : state === "tutorial" ? .12 : .75;
       const progress = ((elapsed * speedFactor * .00042 + i * .137) % 1);
       const start = minSide * (.12 + progress * .07);
-      const end = start + 10 + progress * (state === "playing" ? 140 * speedRatio : 75);
+      const end = start + 10 + progress * (activeRun ? 140 * speedRatio : 75);
       const x1 = centerX + Math.cos(angle) * start;
       const y1 = centerY + Math.sin(angle) * start;
       const x2 = centerX + Math.cos(angle) * end;
@@ -233,12 +250,66 @@
       ctx.stroke();
     }
 
-    if (state === "tutorial" || state === "playing") {
+    if (state === "tutorial" || state === "playing" || state === "level2Intro") {
       drawLaneGuides(centerX, centerY, minSide);
       if (state === "playing") drawObstacles(centerX, centerY, minSide);
       drawPlayer(centerX, minSide);
     }
     ctx.globalAlpha = 1;
+  }
+
+  function drawAdvancedTunnelEffects(centerX, centerY, minSide, now, maxW, maxH, tunnelInset, phase) {
+    const wallColors = ["#4deeff", "#438bff", "#aa77ff", "#ff5bd8"];
+    ctx.save();
+    for (const side of [-1, 1]) {
+      for (let index = 0; index < 9; index++) {
+        const progress = (index / 9 + phase * 1.3 + (side > 0 ? .12 : 0)) % 1;
+        const depth = .04 + progress * .96;
+        const curve = Math.pow(depth, 1.5);
+        const wallWidth = tunnelInset * 1.5 + maxW * curve;
+        const panelWidth = 7 + depth * 25;
+        const panelHeight = 8 + depth * 38;
+        const panelX = centerX + side * (wallWidth / 2 - panelWidth * .4);
+        const panelY = centerY + (progress - .5) * maxH * .84
+          + Math.sin(elapsed * .00055 + progress * 7) * depth * 11;
+        const color = wallColors[(index + (side > 0 ? 1 : 0)) % wallColors.length];
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 7 + depth * 18;
+        roundedRectPath(panelX - panelWidth / 2, panelY - panelHeight / 2, panelWidth, panelHeight, 3 + depth * 4);
+        ctx.fillStyle = `rgba(9, 17, 47, ${.55 + depth * .25})`;
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = .25 + depth * .65;
+        ctx.lineWidth = .7 + depth * 1.2;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = "rgba(228, 249, 255, .46)";
+        ctx.lineWidth = .7;
+        ctx.beginPath();
+        ctx.moveTo(panelX - panelWidth * .24, panelY);
+        ctx.lineTo(panelX + panelWidth * .24, panelY);
+        ctx.stroke();
+      }
+    }
+
+    for (let index = 0; index < 22; index++) {
+      const progress = (now * (.000025 + speed * .012) + index * .047) % 1;
+      const side = index % 2 === 0 ? -1 : 1;
+      const x = centerX + side * minSide * (.12 + progress * .46);
+      const y = centerY + (progress - .5) * maxH * 1.28;
+      const radius = .8 + progress * 2.2;
+      const color = wallColors[index % wallColors.length];
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 7 + progress * 10;
+      ctx.globalAlpha = .35 + progress * .55;
+      ctx.beginPath();
+      ctx.arc(x + Math.sin(now * .001 + index) * 8, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    ctx.restore();
   }
 
   function createVictoryConfetti() {
@@ -326,17 +397,20 @@
     const horizonY = centerY + height * .035;
     const foregroundY = height * .97;
     const laneWidth = Math.min(width * .64, 680);
+    const advanced = activeLevel === 2;
+    const activeRun = state === "playing" || state === "level2Intro";
     ctx.save();
-    ctx.lineWidth = Math.max(1, minSide / 700);
-    ctx.shadowColor = "#4deeff";
-    ctx.shadowBlur = 12;
+    ctx.lineWidth = Math.max(advanced ? 1.8 : 1, minSide / (advanced ? 470 : 700));
+    ctx.shadowColor = advanced ? "#8f6fff" : "#4deeff";
+    ctx.shadowBlur = advanced ? 21 : 12;
 
     for (const boundary of [-.5, 0, .5]) {
-      const laneGlow = "80, 227, 255";
+      const laneGlow = !advanced ? "80, 227, 255"
+        : boundary === 0 ? "81, 247, 255" : boundary < 0 ? "145, 122, 255" : "255, 91, 220";
       const gradient = ctx.createLinearGradient(0, horizonY, 0, foregroundY);
-      gradient.addColorStop(0, `rgba(${laneGlow}, .05)`);
-      gradient.addColorStop(.52, boundary === 0 ? "rgba(118, 205, 255, .3)" : `rgba(${laneGlow}, .25)`);
-      gradient.addColorStop(1, boundary === 0 ? "rgba(118, 205, 255, .8)" : `rgba(${laneGlow}, .67)`);
+      gradient.addColorStop(0, `rgba(${laneGlow}, ${advanced ? .12 : .05})`);
+      gradient.addColorStop(.52, `rgba(${laneGlow}, ${advanced ? .48 : boundary === 0 ? .3 : .25})`);
+      gradient.addColorStop(1, `rgba(${laneGlow}, ${advanced ? .95 : boundary === 0 ? .8 : .67})`);
       ctx.strokeStyle = gradient;
       ctx.beginPath();
       ctx.moveTo(centerX + boundary * laneWidth * .12, horizonY);
@@ -344,15 +418,17 @@
       ctx.stroke();
     }
 
-    const rungPhase = (elapsed * (state === "playing" ? speed : state === "tutorial" ? .000025 : .00014)) % 1;
+    const rungPhase = (elapsed * (activeRun ? speed : state === "tutorial" ? .000025 : .00014)) % 1;
     for (let index = 0; index < 6; index++) {
       const progress = (index / 6 + rungPhase) % 1;
       const perspective = progress * progress;
       const y = horizonY + (foregroundY - horizonY) * perspective;
       const halfWidth = laneWidth * (.12 + perspective * .38);
-      ctx.strokeStyle = `rgba(91, 223, 255, ${.06 + perspective * .14})`;
-      ctx.lineWidth = .7 + perspective;
-      ctx.shadowBlur = 0;
+      ctx.strokeStyle = advanced
+        ? `rgba(${index % 2 ? "197, 128, 255" : "80, 230, 255"}, ${.1 + perspective * .22})`
+        : `rgba(91, 223, 255, ${.06 + perspective * .14})`;
+      ctx.lineWidth = (advanced ? 1.1 : .7) + perspective;
+      ctx.shadowBlur = advanced ? 8 * perspective : 0;
       ctx.beginPath();
       ctx.moveTo(centerX - halfWidth, y);
       ctx.lineTo(centerX + halfWidth, y);
@@ -526,11 +602,27 @@
   }
 
   function drawPlayer(centerX, minSide) {
-    const playerY = height * .79;
+    const arriving = state === "level2Intro";
+    const entranceProgress = arriving ? Math.min(playerEntranceProgress, 1) : 1;
+    const entranceEase = entranceProgress * entranceProgress * (3 - 2 * entranceProgress);
+    const playerY = height * (arriving ? .74 + .05 * entranceEase : .79);
     const playerScale = Math.min(1, minSide / 650);
     const x = laneX(visualLane, playerY, centerX);
-    const shipSize = 21 * playerScale;
-    const trailLength = (31 + Math.sin(elapsed * .012) * 5) * playerScale;
+    const shipSize = 21 * playerScale * (arriving ? .55 + entranceEase * .45 : 1);
+    const trailLength = (31 + Math.sin(elapsed * .012) * 5) * playerScale
+      * (arriving ? .55 + entranceEase * .45 : 1);
+    if (arriving) {
+      ctx.save();
+      ctx.globalAlpha = .3 + (1 - entranceProgress) * .35;
+      ctx.strokeStyle = entranceProgress < .5 ? "#ff62dc" : "#62edff";
+      ctx.shadowColor = ctx.strokeStyle;
+      ctx.shadowBlur = 20;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, playerY, shipSize * (2.1 + (1 - entranceProgress) * .7), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.save();
     ctx.translate(x, playerY);
     const trail = ctx.createLinearGradient(0, shipSize * .45, 0, shipSize * .45 + trailLength);
@@ -645,6 +737,9 @@
     if (state === "entering" || state === "tutorial" || state === "playing") return;
     state = "entering";
     activeLevel = 1;
+    shell.classList.remove("is-level-two");
+    level2IntroLayer.hidden = true;
+    advancedModeLabel.hidden = true;
     gameOverLayer.hidden = true;
     levelCompleteLayer.hidden = true;
     completionNotice.hidden = true;
@@ -691,11 +786,16 @@
     if (state !== "tutorial" || !laneOneReturned || laneTransition) return;
     state = "playing";
     activeLevel = 1;
+    shell.classList.remove("is-level-two");
+    advancedModeLabel.hidden = true;
     orientationPanel.hidden = true;
     tutorialLanes.hidden = true;
     scorePanel.hidden = false;
     levelProgress.hidden = false;
     speedIndicator.hidden = false;
+    previousScoreMetric.hidden = true;
+    avoidedLabel.textContent = "AVOIDED";
+    avoidedUnit.hidden = true;
     score = 0;
     lives = 3;
     obstaclesAvoided = 0;
@@ -736,9 +836,12 @@
     };
   }
 
-  function getBaseSpeed() {
-    if (activeLevel === 2) return difficulty === "relaxed" ? .00025 : difficulty === "expert" ? .00029 : .00027;
+  function getLevelOneBaseSpeed() {
     return difficulty === "relaxed" ? .0002 : difficulty === "expert" ? .00024 : .00022;
+  }
+
+  function getBaseSpeed() {
+    return getLevelOneBaseSpeed() + (activeLevel === 2 ? .00005 : 0);
   }
 
   function getTargetSpeed() {
@@ -750,7 +853,9 @@
     const phaseState = getPhaseState();
     if (phaseState.phase !== currentPhase) {
       currentPhase = phaseState.phase;
-      hudStatus.textContent = `PHASE ${currentPhase} // OBSTACLES CLOSER`;
+      hudStatus.textContent = activeLevel === 2
+        ? `ADVANCED MODE // PHASE ${currentPhase}`
+        : `PHASE ${currentPhase} // OBSTACLES CLOSER`;
     }
     phaseValue.textContent = `PHASE ${currentPhase}`;
     const percent = Math.floor(phaseState.progress * 100);
@@ -761,10 +866,15 @@
 
   function updateLevelProgress() {
     if (activeLevel === 2) {
+      avoidedLabel.textContent = "L2 PROGRESS";
       avoidedCount.textContent = String(obstaclesAvoided);
+      avoidedUnit.hidden = false;
+      level2IntroProgress.textContent = `${obstaclesAvoided} OBSTACLES`;
       levelProgress.hidden = true;
       return;
     }
+    avoidedLabel.textContent = "AVOIDED";
+    avoidedUnit.hidden = true;
     const percent = Math.floor(obstaclesAvoided / levelTarget * 100);
     const progressText = `${obstaclesAvoided} / ${levelTarget}`;
     avoidedCount.textContent = progressText;
@@ -777,7 +887,7 @@
     const targetSpeed = getTargetSpeed();
     const speedIncreased = targetSpeed > speed + .0000000001;
     speed = targetSpeed;
-    speedValue.textContent = `${(speed / getBaseSpeed()).toFixed(3)}x`;
+    speedValue.textContent = `${(speed / getLevelOneBaseSpeed()).toFixed(3)}x`;
     if (!speedIncreased) return;
     speedIndicator.classList.remove("is-boosting");
     void speedIndicator.offsetWidth;
@@ -891,6 +1001,7 @@
       return;
     }
     levelTwoUnlocked = true;
+    previousLevelOneScore = levelOneResult.score;
     level2Button.hidden = false;
     completionNotice.hidden = true;
     beginLevelTwo();
@@ -899,20 +1010,27 @@
   function beginLevelTwo() {
     if (!levelTwoUnlocked) return;
     activeLevel = 2;
-    state = "playing";
+    state = "level2Intro";
+    window.scrollTo(0, 0);
     intro.hidden = true;
     hud.hidden = false;
     gameOverLayer.hidden = true;
     levelCompleteLayer.hidden = true;
+    level2IntroLayer.hidden = false;
+    level2IntroLayer.classList.remove("is-arriving");
+    void level2IntroLayer.offsetWidth;
+    level2IntroLayer.classList.add("is-arriving");
     shell.classList.remove("is-entering");
     shell.classList.add("is-playing");
+    shell.classList.add("is-level-two");
     orientationPanel.hidden = true;
     tutorialLanes.hidden = true;
     scorePanel.hidden = false;
     speedIndicator.hidden = false;
+    advancedModeLabel.hidden = false;
     levelProgress.hidden = true;
-    challengeBanner.textContent = "LEVEL 2 // ADVANCED TUNNEL";
-    hudStatus.textContent = "LEVEL 2 // ADVANCED TUNNEL";
+    challengeBanner.textContent = "LEVEL 2 // ADVANCED MODE";
+    hudStatus.textContent = "LEVEL 2 // ADVANCED MODE";
     score = 0;
     lives = 3;
     obstaclesAvoided = 0;
@@ -921,6 +1039,10 @@
     comboToastRemaining = 0;
     comboAlert.hidden = true;
     scoreValue.textContent = "0000";
+    previousScoreMetric.hidden = false;
+    const previousScoreText = previousLevelOneScore === null ? "--" : String(previousLevelOneScore);
+    previousScoreValue.textContent = previousScoreText;
+    level2IntroScore.textContent = previousScoreText;
     lifeCount.textContent = String(lives);
     currentPhase = 1;
     updatePhaseDisplay();
@@ -939,6 +1061,25 @@
     obstacles = [];
     nextObstacleLane = 0;
     obstaclePatternIndex = 0;
+    spawnClock = 0;
+    nextSpawnDelay = 0;
+    playerEntranceProgress = 0;
+    level2IntroRemaining = reducedMotion ? 700 : 2800;
+    level2IntroContinue.focus({ preventScroll: true });
+    lastTime = performance.now();
+  }
+
+  function startLevelTwoRun() {
+    if (state !== "level2Intro") return;
+    state = "playing";
+    level2IntroRemaining = 0;
+    playerEntranceProgress = 1;
+    level2IntroLayer.hidden = true;
+    hudStatus.textContent = "LEVEL 2 // ADVANCED MODE";
+    spawnClock = 0;
+    nextObstacleLane = 0;
+    obstaclePatternIndex = 0;
+    obstacles = [];
     spawnObstacle();
     lastTime = performance.now();
   }
@@ -950,6 +1091,13 @@
       const progress = JSON.parse(saved);
       if (!progress || typeof progress.level2Unlocked !== "boolean") {
         throw new Error("Saved progress has an invalid format.");
+      }
+      if (progress.level2Unlocked) {
+        const scoreFromLevelOne = progress.level1Result && progress.level1Result.score;
+        if (!Number.isFinite(scoreFromLevelOne)) {
+          throw new Error("Saved Level 1 result has an invalid score.");
+        }
+        previousLevelOneScore = scoreFromLevelOne;
       }
       levelTwoUnlocked = progress.level2Unlocked;
       level2Button.hidden = !levelTwoUnlocked;
@@ -963,6 +1111,8 @@
   function returnToTitle() {
     state = "intro";
     activeLevel = 1;
+    level2IntroRemaining = 0;
+    playerEntranceProgress = 1;
     obstacles = [];
     score = 0;
     scorePanel.hidden = true;
@@ -974,10 +1124,14 @@
     comboAlert.hidden = true;
     shell.classList.remove("is-hit");
     shell.classList.remove("is-entering", "is-playing");
+    shell.classList.remove("is-level-two");
     intro.hidden = false;
     hud.hidden = true;
     gameOverLayer.hidden = true;
     levelCompleteLayer.hidden = true;
+    level2IntroLayer.hidden = true;
+    advancedModeLabel.hidden = true;
+    previousScoreMetric.hidden = true;
     startButton.disabled = false;
   }
 
@@ -1062,6 +1216,12 @@
       if (collisionAlertRemaining <= 0) challengeAlert.hidden = true;
     }
 
+    if (state === "level2Intro") {
+      level2IntroRemaining -= dt;
+      playerEntranceProgress = Math.min(1, playerEntranceProgress + dt / 1600);
+      if (level2IntroRemaining <= 0) startLevelTwoRun();
+      return;
+    }
     if (state !== "playing") return;
     updateSpeed();
     score += dt * speed * 17;
@@ -1110,6 +1270,7 @@
 
   startButton.addEventListener("click", beginGame);
   level2Button.addEventListener("click", beginLevelTwo);
+  level2IntroContinue.addEventListener("click", startLevelTwoRun);
   tutorialContinue.addEventListener("click", beginRun);
   document.getElementById("continue-level-two").addEventListener("click", continueToLevelTwo);
   document.getElementById("replay-level-one").addEventListener("click", beginGame);
@@ -1129,7 +1290,7 @@
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       if (!modalLayer.hidden) closeModal();
-      else if (state === "playing" || state === "tutorial" || state === "completed") returnToTitle();
+      else if (state === "playing" || state === "tutorial" || state === "completed" || state === "level2Intro") returnToTitle();
       else if (state === "over") returnToTitle();
       return;
     }
