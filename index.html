@@ -67,6 +67,25 @@
         </div>
         <aside class="score-panel" id="score-panel" aria-label="Run stats" hidden>
           <div class="final-challenge-banner" id="challenge-banner">FINAL LEVEL 1 CHALLENGE!</div>
+          <section class="ultimate-panel" id="ultimate-panel" aria-label="Ultimate challenge progress" hidden>
+            <div class="ultimate-panel-heading">
+              <span id="ultimate-section-label">SECTION A · STATIC BARRIER TEST</span>
+              <strong id="ultimate-section-number">1 / 5</strong>
+            </div>
+            <div class="ultimate-progress-heading">
+              <span>ULTIMATE SURVIVAL</span>
+              <strong id="ultimate-obstacle-progress">0 / 30</strong>
+            </div>
+            <div class="ultimate-progress-track" id="ultimate-progress-bar" role="progressbar" aria-label="Ultimate challenge progress" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0">
+              <span id="ultimate-progress-fill"></span>
+            </div>
+            <div class="ultimate-stats">
+              <div><span>OBSTACLES</span><strong id="ultimate-obstacle-count">0</strong></div>
+              <div><span>SCORE</span><strong id="ultimate-score-value">0000</strong></div>
+              <div><span>LIVES</span><strong id="ultimate-lives-value">3</strong></div>
+              <div><span>LANE SWITCHES</span><strong id="ultimate-switch-count">0</strong></div>
+            </div>
+          </section>
           <section class="target-tracker" id="target-tracker" aria-label="Upcoming target sequence" hidden>
             <div class="target-tracker-heading">
               <span>TARGET SEQUENCE</span>
@@ -196,6 +215,25 @@
           <p><span id="game-over-summary">Final score</span> <strong id="final-score">0 pts</strong></p>
           <button class="start-button compact" id="retry-button" type="button"><span>RUN IT BACK</span><span class="button-arrow">↗</span></button>
           <button class="text-button" id="return-title" type="button">RETURN TO TITLE</button>
+        </div>
+      </section>
+
+      <section class="level-complete-layer ultimate-complete-layer" id="ultimate-complete-layer" aria-labelledby="ultimate-complete-title" hidden>
+        <div class="completion-card ultimate-completion-card">
+          <div class="completion-kicker">NEXUS ARCADE // FINAL SECTOR</div>
+          <div class="completion-seal" aria-hidden="true"><span>★</span></div>
+          <h2 id="ultimate-complete-title"><span>ULTIMATE CHALLENGE</span> SURVIVED!</h2>
+          <p class="completion-subtitle">You conquered every section of the tunnel.</p>
+          <div class="completion-stats">
+            <div><span>ULTIMATE OBSTACLES</span><strong id="ultimate-complete-obstacles">30</strong></div>
+            <div><span>FINAL LEVEL 2 SCORE</span><strong id="ultimate-complete-score">0</strong><small>PTS</small></div>
+            <div><span>REMAINING LIVES</span><strong id="ultimate-complete-lives">0</strong></div>
+            <div><span>SUCCESSFUL LANE SWITCHES</span><strong id="ultimate-complete-switches">0</strong></div>
+          </div>
+          <div class="completion-actions">
+            <button class="start-button" id="ultimate-replay-button" type="button"><span>REPLAY ULTIMATE CHALLENGE</span><span class="button-arrow">↗</span></button>
+            <button class="replay-button" id="ultimate-title-button" type="button">RETURN TO TITLE</button>
+          </div>
         </div>
       </section>
 

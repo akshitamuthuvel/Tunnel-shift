@@ -8,6 +8,16 @@
   const startButton = document.getElementById("start-button");
   const hud = document.getElementById("game-hud");
   const scorePanel = document.getElementById("score-panel");
+  const ultimatePanel = document.getElementById("ultimate-panel");
+  const ultimateSectionLabel = document.getElementById("ultimate-section-label");
+  const ultimateSectionNumber = document.getElementById("ultimate-section-number");
+  const ultimateObstacleProgress = document.getElementById("ultimate-obstacle-progress");
+  const ultimateProgressBar = document.getElementById("ultimate-progress-bar");
+  const ultimateProgressFill = document.getElementById("ultimate-progress-fill");
+  const ultimateObstacleCount = document.getElementById("ultimate-obstacle-count");
+  const ultimateScoreValue = document.getElementById("ultimate-score-value");
+  const ultimateLivesValue = document.getElementById("ultimate-lives-value");
+  const ultimateSwitchCount = document.getElementById("ultimate-switch-count");
   const scoreValue = document.getElementById("score-value");
   const previousScoreMetric = document.getElementById("previous-score-metric");
   const previousScoreValue = document.getElementById("previous-score-value");
@@ -32,6 +42,7 @@
   const level2IntroScore = document.getElementById("level2-intro-score");
   const level2IntroProgress = document.getElementById("level2-intro-progress");
   const levelCompleteLayer = document.getElementById("level-complete-layer");
+  const ultimateCompleteLayer = document.getElementById("ultimate-complete-layer");
   const level2Button = document.getElementById("level2-button");
   const introStorageNotice = document.getElementById("intro-storage-notice");
   const completionNotice = document.getElementById("completion-notice");
@@ -92,6 +103,71 @@
     "tall-barrier", "moving-barrier-slow", "wide-block", "barrier-pair"
   ];
   const precisionSpawnIntervals = [1320, 1080, 1260, 1040, 1380, 1120, 1300, 1060];
+  const ultimateStart = 42;
+  const ultimateSectionSize = 6;
+  const ultimateTarget = 30;
+  const ultimateSections = [
+    {
+      key: "static",
+      label: "SECTION A · STATIC BARRIER TEST",
+      pattern: ["barrier", "cube", "block", "wide-block", "energy-wall", "barrier-pair", "block", "cube"],
+      spawnIntervals: [1260, 1190, 1320, 1160, 1250, 1210, 1300, 1180],
+      background: ["#102b52", "#0c1839"],
+      glow: ["rgba(38, 206, 255, .16)", "rgba(54, 117, 255, .1)"],
+      hues: [188, 215, 198, 226],
+      wallColors: ["#4deeff", "#438bff", "#83e7ff", "#547dff"],
+      particleTints: ["74, 236, 255", "74, 145, 255", "180, 214, 255"],
+      streakColors: ["rgba(87, 240, 255, .52)", "rgba(91, 147, 255, .48)"]
+    },
+    {
+      key: "moving",
+      label: "SECTION B · MOVING HAZARD TEST",
+      pattern: ["moving-barrier-slow", "moving-barrier-reversing", "barrier", "moving-barrier-reversing", "moving-barrier-slow", "tall-barrier", "moving-barrier-reversing", "wide-block"],
+      spawnIntervals: [1160, 1120, 1080, 1050, 1100, 1020, 1060, 1000],
+      background: ["#261344", "#11143b"],
+      glow: ["rgba(174, 76, 255, .18)", "rgba(255, 66, 207, .1)"],
+      hues: [274, 316, 255, 222],
+      wallColors: ["#b977ff", "#ff62d8", "#857bff", "#48ceff"],
+      particleTints: ["193, 113, 255", "255, 91, 217", "109, 140, 255"],
+      streakColors: ["rgba(187, 110, 255, .55)", "rgba(255, 88, 216, .5)"]
+    },
+    {
+      key: "targets",
+      label: "SECTION C · DUAL TARGET TEST",
+      pattern: ["barrier-pair", "energy-wall", "cube", "moving-barrier-reversing", "tall-barrier", "moving-barrier-slow", "wide-block", "barrier-pair"],
+      spawnIntervals: [1080, 1040, 1010, 980, 1020, 960, 990, 950],
+      background: ["#0b3049", "#1a1747"],
+      glow: ["rgba(40, 236, 255, .18)", "rgba(156, 80, 255, .12)"],
+      hues: [184, 268, 210, 302],
+      wallColors: ["#50eeff", "#b07aff", "#438bff", "#ff65d5"],
+      particleTints: ["78, 239, 255", "174, 120, 255", "255, 103, 217"],
+      streakColors: ["rgba(68, 238, 255, .56)", "rgba(194, 109, 255, .5)"]
+    },
+    {
+      key: "danger",
+      label: "SECTION D · DYNAMIC DANGER TEST",
+      pattern: ["moving-barrier-reversing", "energy-wall", "barrier-pair", "moving-barrier-slow", "wide-block", "moving-barrier-reversing", "tall-barrier", "barrier"],
+      spawnIntervals: [1020, 980, 960, 930, 960, 910, 940, 900],
+      background: ["#351b23", "#211331"],
+      glow: ["rgba(255, 91, 47, .2)", "rgba(255, 53, 119, .12)"],
+      hues: [22, 350, 8, 320],
+      wallColors: ["#ff8b45", "#ff465c", "#ffbd55", "#ec58bd"],
+      particleTints: ["255, 133, 69", "255, 72, 94", "255, 190, 92"],
+      streakColors: ["rgba(255, 131, 69, .58)", "rgba(255, 66, 101, .5)"]
+    },
+    {
+      key: "survival",
+      label: "SECTION E · FINAL SURVIVAL TEST",
+      pattern: ["moving-barrier-reversing", "wide-block", "barrier-pair", "energy-wall", "moving-barrier-slow", "tall-barrier", "cube", "moving-barrier-reversing", "block", "barrier-pair"],
+      spawnIntervals: [960, 920, 900, 880, 910, 860, 890, 840],
+      background: ["#32123c", "#101d43"],
+      glow: ["rgba(255, 65, 195, .19)", "rgba(52, 198, 255, .14)"],
+      hues: [318, 190, 272, 228],
+      wallColors: ["#ff5fd0", "#49e9ff", "#a778ff", "#478fff"],
+      particleTints: ["255, 94, 210", "78, 229, 255", "170, 116, 255"],
+      streakColors: ["rgba(255, 83, 207, .58)", "rgba(73, 226, 255, .56)"]
+    }
+  ];
   const combinedChallengeObstaclePattern = [
     "block", "moving-barrier-reversing", "cube", "barrier-pair",
     "energy-wall", "moving-barrier-slow", "wide-block", "barrier",
@@ -155,6 +231,8 @@
   let nextHazardZoneAt = 4;
   let soundEnabled = false;
   let audioContext = null;
+  let ultimateMusicTimer = 0;
+  let ultimateMusicStep = 0;
   let mutedMusic = false;
   let difficulty = "normal";
   let stars = [];
@@ -201,6 +279,8 @@
     const centerX = width * .5;
     const centerY = height * .48;
     const minSide = Math.min(width, height);
+    const ultimateSectionIndex = getUltimateSectionIndex();
+    const ultimateTheme = ultimateSectionIndex >= 0 ? ultimateSections[ultimateSectionIndex] : null;
     if (state === "completed") {
       drawCompletionBackground(now, dt);
       return;
@@ -208,15 +288,15 @@
     const bg = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, Math.max(width, height) * .75);
     const advanced = activeLevel === 2 && state !== "intro" && state !== "completed";
     const activeRun = state === "playing" || state === "level2Intro";
-    bg.addColorStop(0, advanced ? "#17123c" : "#17142f");
-    bg.addColorStop(.38, advanced ? "#101744" : "#0c1028");
+    bg.addColorStop(0, ultimateTheme ? ultimateTheme.background[0] : advanced ? "#17123c" : "#17142f");
+    bg.addColorStop(.38, ultimateTheme ? ultimateTheme.background[1] : advanced ? "#101744" : "#0c1028");
     bg.addColorStop(1, advanced ? "#09091c" : "#060611");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, width, height);
 
     const glow = ctx.createRadialGradient(centerX, centerY, minSide * .02, centerX, centerY, minSide * .72);
-    glow.addColorStop(0, "rgba(100, 67, 195, .14)");
-    glow.addColorStop(.48, "rgba(15, 138, 187, .08)");
+    glow.addColorStop(0, ultimateTheme ? ultimateTheme.glow[0] : "rgba(100, 67, 195, .14)");
+    glow.addColorStop(.48, ultimateTheme ? ultimateTheme.glow[1] : "rgba(15, 138, 187, .08)");
     glow.addColorStop(1, "rgba(193, 46, 206, .04)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, width, height);
@@ -232,12 +312,14 @@
     ctx.globalAlpha = 1;
 
     for (const particle of particles) {
-      const particleSpeed = .012 + (activeRun ? speed * 24 : 0);
+      const particleSpeed = .012 + (activeRun ? speed * (ultimateTheme ? 32 : 24) : 0);
       const drift = (now * particleSpeed * particle.depth + particle.phase * 30) % (height + 40);
       const pY = (particle.y + drift) % (height + 40) - 20;
       const pX = particle.x + Math.sin(now * .0007 + particle.phase) * 18;
-      const alpha = advanced ? .23 + .5 * particle.depth : .18 + .44 * particle.depth;
-      const tint = particleTints[Math.floor((now * .001 + particle.phase) % particleTints.length)];
+      const alpha = (advanced ? .23 + .5 * particle.depth : .18 + .44 * particle.depth)
+        + (ultimateTheme ? .1 : 0);
+      const tints = ultimateTheme ? ultimateTheme.particleTints : particleTints;
+      const tint = tints[Math.floor((now * .001 + particle.phase) % tints.length)];
       ctx.fillStyle = `rgba(${tint}, ${alpha})`;
       ctx.shadowColor = `rgb(${tint})`;
       ctx.shadowBlur = particle.size * (advanced ? 8 : 5);
@@ -254,7 +336,7 @@
     const count = advanced ? 19 : 15;
     const tunnelSpeed = activeRun ? speed : state === "tutorial" ? .000035 : .00017;
     const phase = (elapsed * tunnelSpeed) % 1;
-    const advancedHues = [190, 216, 267, 315];
+    const advancedHues = ultimateTheme ? ultimateTheme.hues : [190, 216, 267, 315];
     for (let i = count - 1; i >= 0; i--) {
       const z = ((i / count + phase) % 1);
       const depth = .035 + z * .965;
@@ -280,9 +362,9 @@
       }
     }
     ctx.shadowBlur = 0;
-    if (advanced) drawAdvancedTunnelEffects(centerX, centerY, minSide, now, maxW, maxH, tunnelInset, phase);
+    if (advanced) drawAdvancedTunnelEffects(centerX, centerY, minSide, now, maxW, maxH, tunnelInset, phase, ultimateTheme);
 
-    const streakCount = activeRun ? (advanced ? 34 : 22) : state === "tutorial" ? 3 : 13;
+    const streakCount = activeRun ? (advanced ? 34 + (ultimateTheme ? 10 : 0) : 22) : state === "tutorial" ? 3 : 13;
     const speedRatio = activeRun ? speed / .00021 : 1;
     const activeStreakCount = activeRun ? Math.min(46, streakCount + Math.floor(Math.max(0, speedRatio - 1) * 12)) : streakCount;
     for (let i = 0; i < activeStreakCount; i++) {
@@ -297,7 +379,9 @@
       const y2 = centerY + Math.sin(angle) * end;
       const streakGradient = ctx.createLinearGradient(x1, y1, x2, y2);
       streakGradient.addColorStop(0, "rgba(111, 240, 255, 0)");
-      streakGradient.addColorStop(1, i % 4 === 0 ? "rgba(250, 86, 223, .46)" : "rgba(85, 227, 255, .4)");
+      streakGradient.addColorStop(1, ultimateTheme
+        ? ultimateTheme.streakColors[i % 4 === 0 ? 1 : 0]
+        : i % 4 === 0 ? "rgba(250, 86, 223, .46)" : "rgba(85, 227, 255, .4)");
       ctx.strokeStyle = streakGradient;
       ctx.lineWidth = i % 3 === 0 ? 1.5 : .8;
       ctx.beginPath();
@@ -317,8 +401,8 @@
     ctx.globalAlpha = 1;
   }
 
-  function drawAdvancedTunnelEffects(centerX, centerY, minSide, now, maxW, maxH, tunnelInset, phase) {
-    const wallColors = ["#4deeff", "#438bff", "#aa77ff", "#ff5bd8"];
+  function drawAdvancedTunnelEffects(centerX, centerY, minSide, now, maxW, maxH, tunnelInset, phase, ultimateTheme) {
+    const wallColors = ultimateTheme ? ultimateTheme.wallColors : ["#4deeff", "#438bff", "#aa77ff", "#ff5bd8"];
     ctx.save();
     for (const side of [-1, 1]) {
       for (let index = 0; index < 9; index++) {
@@ -993,7 +1077,7 @@
     const destination = Math.max(0, Math.min(1, lane + direction));
     if (destination === lane) return;
 
-    if (activeLevel === 2 && currentPhase >= 6 && precisionTarget
+    if (activeLevel === 2 && currentPhase === 6 && precisionTarget
       && precisionTarget.signal === "switch" && destination === precisionTarget.safeLane) {
       precisionTarget.obstacle.precisionSwitch = true;
     }
@@ -1018,6 +1102,7 @@
     laneTransition = null;
     if (state === "playing") {
       successfulLaneSwitches += 1;
+      updateUltimateHUD();
       return;
     }
     if (state !== "tutorial") return;
@@ -1141,7 +1226,54 @@
     spawnObstacle();
   }
 
+  function getUltimateSectionIndex() {
+    if (activeLevel !== 2 || obstaclesAvoided < ultimateStart) return -1;
+    return Math.min(Math.floor((obstaclesAvoided - ultimateStart) / ultimateSectionSize), ultimateSections.length - 1);
+  }
+
+  function updateUltimateHUD() {
+    const ultimatePhase = activeLevel === 2 && currentPhase === 7
+      && (state === "playing" || state === "over" || state === "ultimateComplete");
+    ultimatePanel.hidden = !ultimatePhase;
+    if (!ultimatePhase) {
+      delete shell.dataset.ultimateSection;
+      return;
+    }
+
+    const sectionIndex = getUltimateSectionIndex();
+    const section = ultimateSections[sectionIndex];
+    const obstacleCount = Math.min(ultimateTarget, Math.max(0, obstaclesAvoided - ultimateStart));
+    const progress = Math.round(obstacleCount / ultimateTarget * 100);
+    ultimateSectionLabel.textContent = section.label;
+    ultimateSectionNumber.textContent = `${sectionIndex + 1} / ${ultimateSections.length}`;
+    ultimateObstacleProgress.textContent = `${obstacleCount} / ${ultimateTarget}`;
+    ultimateProgressFill.style.width = `${progress}%`;
+    ultimateProgressBar.setAttribute("aria-valuenow", String(obstacleCount));
+    ultimateObstacleCount.textContent = String(obstacleCount);
+    ultimateScoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
+    ultimateLivesValue.textContent = String(lives);
+    ultimateSwitchCount.textContent = String(successfulLaneSwitches);
+    shell.dataset.ultimateSection = section.key;
+    hudStatus.textContent = `ULTIMATE // ${section.label}`;
+    challengeBanner.textContent = "ULTIMATE CHALLENGE – SURVIVE THE TUNNEL!";
+  }
+
   function getPhaseState() {
+    if (activeLevel === 2) {
+      if (obstaclesAvoided >= ultimateStart) {
+        const progress = Math.min((obstaclesAvoided - ultimateStart) / ultimateTarget, 1);
+        return { phase: 7, progress };
+      }
+      if (obstaclesAvoided < 4) return { phase: 1, progress: obstaclesAvoided / 4 };
+      if (obstaclesAvoided < 10) return { phase: 2, progress: (obstaclesAvoided - 4) / 6 };
+      const laterAvoidances = obstaclesAvoided - 10;
+      const phase = 3 + Math.floor(laterAvoidances / 8);
+      return {
+        phase: Math.min(phase, 6),
+        progress: (laterAvoidances % 8) / 8
+      };
+    }
+
     if (obstaclesAvoided < 4) return { phase: 1, progress: obstaclesAvoided / 4 };
     if (obstaclesAvoided < 10) return { phase: 2, progress: (obstaclesAvoided - 4) / 6 };
     const laterAvoidances = obstaclesAvoided - 10;
@@ -1162,6 +1294,9 @@
 
   function getTargetSpeed() {
     const phaseState = getPhaseState();
+    if (activeLevel === 2 && phaseState.phase === 7) {
+      return .00037 + phaseState.progress * .00004;
+    }
     const fastSwitchPhase = activeLevel === 2 && phaseState.phase >= 4;
     const combinedChallenge = activeLevel === 2 && phaseState.phase >= 5;
     const phaseAcceleration = combinedChallenge ? .000012 : fastSwitchPhase ? .000011 : .000008;
@@ -1174,16 +1309,21 @@
     if (phaseState.phase !== currentPhase) {
       currentPhase = phaseState.phase;
       if (activeLevel === 2) {
-        const precisionPhase = currentPhase >= 6;
+        const ultimatePhase = currentPhase === 7;
+        const precisionPhase = currentPhase === 6;
         const combinedChallenge = currentPhase >= 5;
         const fastSwitchPhase = currentPhase >= 4;
-        hudStatus.textContent = precisionPhase
-          ? `PRECISION RUN // PHASE ${currentPhase}`
+        hudStatus.textContent = ultimatePhase
+          ? "ULTIMATE CHALLENGE // SECTION A"
+          : precisionPhase
+            ? `PRECISION RUN // PHASE ${currentPhase}`
           : combinedChallenge
             ? `COMBINED THREAT // PHASE ${currentPhase}`
             : fastSwitchPhase ? `FAST SWITCH // PHASE ${currentPhase}` : `ADVANCED MODE // PHASE ${currentPhase}`;
-        challengeBanner.textContent = precisionPhase
-          ? `PRECISION CHALLENGE // PHASE ${currentPhase}`
+        challengeBanner.textContent = ultimatePhase
+          ? "ULTIMATE CHALLENGE – SURVIVE THE TUNNEL!"
+          : precisionPhase
+            ? `PRECISION CHALLENGE // PHASE ${currentPhase}`
           : combinedChallenge
             ? `COMBINED CHALLENGE // PHASE ${currentPhase}`
             : fastSwitchPhase ? `FAST SWITCH // PHASE ${currentPhase}` : "LEVEL 2 // ADVANCED MODE";
@@ -1196,6 +1336,8 @@
     phaseProgressValue.textContent = `${percent}%`;
     phaseProgressFill.style.width = `${percent}%`;
     phaseProgressBar.setAttribute("aria-valuenow", String(percent));
+    updateUltimateHUD();
+    syncUltimateMusic();
   }
 
   function updateLevelProgress() {
@@ -1233,11 +1375,14 @@
   function spawnObstacle() {
     // Alternating one-lane hazards and the minimum gap preserve a switch window between impacts.
     const hazardLane = nextObstacleLane;
-    const precisionPhase = activeLevel === 2 && currentPhase >= 6;
+    const ultimatePhase = activeLevel === 2 && currentPhase === 7;
+    const ultimateSectionIndex = ultimatePhase ? getUltimateSectionIndex() : -1;
+    const precisionPhase = activeLevel === 2 && currentPhase === 6;
     const combinedChallenge = activeLevel === 2 && currentPhase >= 5;
     const fastSwitchPhase = activeLevel === 2 && currentPhase >= 4;
     let pattern = obstaclePattern;
-    if (precisionPhase) pattern = precisionObstaclePattern;
+    if (ultimatePhase) pattern = ultimateSections[ultimateSectionIndex].pattern;
+    else if (precisionPhase) pattern = precisionObstaclePattern;
     else if (combinedChallenge) pattern = combinedChallengeObstaclePattern;
     else if (fastSwitchPhase) pattern = fastSwitchObstaclePattern;
     else if (activeLevel === 2) pattern = levelTwoObstaclePattern;
@@ -1262,7 +1407,9 @@
       obstacle.motionDirection = Math.abs(obstacle.lateralOffset) > .1
         ? -Math.sign(obstacle.lateralOffset)
         : obstaclePatternIndex % 2 === 0 ? 1 : -1;
-      const fastMotionMultiplier = fastSwitchPhase ? 1.18 : 1;
+      const fastMotionMultiplier = ultimatePhase
+        ? 1.3 + ultimateSectionIndex * .08
+        : fastSwitchPhase ? 1.18 : 1;
       obstacle.motionSpeed = (obstacle.kind === "moving-barrier-slow" ? .00016 : .00042)
         * phaseSpeed * fastMotionMultiplier;
       obstacle.directionChangeRemaining = 0;
@@ -1272,7 +1419,11 @@
     obstaclePatternIndex += 1;
     const spacingByLevel = activeLevel === 2 ? levelTwoSpacing : phaseSpacing;
     const spacing = spacingByLevel[Math.min(currentPhase - 1, spacingByLevel.length - 1)];
-    if (precisionPhase) {
+    if (ultimatePhase) {
+      const intervals = ultimateSections[ultimateSectionIndex].spawnIntervals;
+      const interval = intervals[(obstaclePatternIndex - 1) % intervals.length];
+      nextSpawnDelay = random(interval - 40, interval + 40);
+    } else if (precisionPhase) {
       const interval = precisionSpawnIntervals[(obstaclePatternIndex - 1) % precisionSpawnIntervals.length];
       nextSpawnDelay = random(interval - 40, interval + 40);
     } else {
@@ -1437,7 +1588,7 @@
   }
 
   function updatePrecisionIndicator() {
-    const precisionPhase = activeLevel === 2 && state === "playing" && currentPhase >= 6;
+    const precisionPhase = activeLevel === 2 && state === "playing" && currentPhase === 6;
     precisionScoreMetric.hidden = !precisionPhase;
     if (!precisionPhase) {
       precisionPanel.hidden = true;
@@ -1556,7 +1707,7 @@
     const avoidancePoints = 10 * comboMultiplier;
     const comboMilestone = consecutiveAvoidances === 3 || consecutiveAvoidances === 5;
     const sequenceBonus = recordTargetSequenceOutcome(obstacle, true);
-    const precisionAward = activeLevel === 2 && currentPhase >= 6 && obstacle.precisionSwitch ? 100 : 0;
+    const precisionAward = activeLevel === 2 && currentPhase === 6 && obstacle.precisionSwitch ? 100 : 0;
     const precisionBonus = precisionAward > 0 ? 25 : 0;
     score += avoidancePoints + sequenceBonus + precisionBonus;
     precisionScore += precisionAward;
@@ -1585,11 +1736,13 @@
     }
     playTone(740, .18, "sine", .06);
     if (activeLevel === 1 && obstaclesAvoided >= levelTarget) completeLevelOne();
+    if (activeLevel === 2 && obstaclesAvoided >= ultimateStart + ultimateTarget) completeUltimateChallenge();
   }
 
   function registerCollision(message = "COLLISION!") {
     lives = Math.max(0, lives - 1);
     lifeCount.textContent = String(lives);
+    updateUltimateHUD();
     consecutiveAvoidances = 0;
     comboToastRemaining = 0;
     comboAlert.hidden = true;
@@ -1609,6 +1762,7 @@
   function finishGame() {
     if (state !== "playing") return;
     state = "over";
+    syncUltimateMusic();
     obstacles = [];
     challengeAlert.hidden = true;
     comboAlert.hidden = true;
@@ -1618,13 +1772,39 @@
     hazardZone = null;
     hazardZoneAlert.hidden = true;
     hazardZoneAlert.dataset.phase = "";
-    document.getElementById("game-over-kicker").textContent = "SIGNAL LOST // RUN COMPLETE";
+    const ultimateAttempt = activeLevel === 2 && currentPhase === 7;
+    document.getElementById("game-over-kicker").textContent = ultimateAttempt
+      ? "ULTIMATE CHALLENGE // RUN COMPLETE" : "SIGNAL LOST // RUN COMPLETE";
     document.getElementById("game-over-title").textContent = "RUN";
-    document.getElementById("game-over-emphasis").textContent = "ENDED";
-    document.getElementById("game-over-summary").textContent = "Final score";
+    document.getElementById("game-over-emphasis").textContent = ultimateAttempt ? "INCOMPLETE" : "ENDED";
+    document.getElementById("game-over-summary").textContent = ultimateAttempt
+      ? `ULTIMATE ${Math.max(0, obstaclesAvoided - ultimateStart)} / ${ultimateTarget} // ${lives} LIVES // ${successfulLaneSwitches} SWITCHES`
+      : "Final score";
     document.getElementById("final-score").textContent = `${Math.floor(score)} pts`;
     gameOverLayer.hidden = false;
     playTone(100, .45, "triangle", .08);
+  }
+
+  function completeUltimateChallenge() {
+    if (state !== "playing" || activeLevel !== 2 || currentPhase !== 7) return;
+    state = "ultimateComplete";
+    obstacles = [];
+    hazardZone = null;
+    hazardZoneAlert.hidden = true;
+    hazardZoneAlert.dataset.phase = "";
+    challengeAlert.hidden = true;
+    comboAlert.hidden = true;
+    targetTracker.hidden = true;
+    precisionPanel.hidden = true;
+    gameOverLayer.hidden = true;
+    hud.hidden = true;
+    ultimateCompleteLayer.hidden = false;
+    document.getElementById("ultimate-complete-obstacles").textContent = String(ultimateTarget);
+    document.getElementById("ultimate-complete-score").textContent = String(Math.floor(score));
+    document.getElementById("ultimate-complete-lives").textContent = String(lives);
+    document.getElementById("ultimate-complete-switches").textContent = String(successfulLaneSwitches);
+    syncUltimateMusic();
+    playTone(880, .45, "sine", .07);
   }
 
   function completeLevelOne() {
@@ -1691,6 +1871,7 @@
     hud.hidden = false;
     gameOverLayer.hidden = true;
     levelCompleteLayer.hidden = true;
+    ultimateCompleteLayer.hidden = true;
     level2IntroLayer.hidden = false;
     level2IntroLayer.classList.remove("is-arriving");
     void level2IntroLayer.offsetWidth;
@@ -1794,6 +1975,7 @@
 
   function returnToTitle() {
     state = "intro";
+    syncUltimateMusic();
     activeLevel = 1;
     level2IntroRemaining = 0;
     playerEntranceProgress = 1;
@@ -1823,8 +2005,11 @@
     hud.hidden = true;
     gameOverLayer.hidden = true;
     levelCompleteLayer.hidden = true;
+    ultimateCompleteLayer.hidden = true;
     level2IntroLayer.hidden = true;
     advancedModeLabel.hidden = true;
+    ultimatePanel.hidden = true;
+    delete shell.dataset.ultimateSection;
     previousScoreMetric.hidden = true;
     startButton.disabled = false;
   }
@@ -1845,6 +2030,7 @@
           <li><span class="instruction-key">FAST PHASE</span><span>Level 2 Phase 4 increases speed, closes obstacle gaps and adds moving barriers.</span></li>
           <li><span class="instruction-key">COMBINED</span><span>Level 2 Phase 5 mixes static, moving and timed hazards; follow the cyan targets and warning markers.</span></li>
           <li><span class="instruction-key">TIMING</span><span>Level 2 Phase 6 uses WAIT, GET READY and SWITCH NOW signals. Switch in the window for precision points.</span></li>
+          <li><span class="instruction-key">ULTIMATE</span><span>Phase 7 has five six-obstacle tests. Survive all 30 barriers and danger zones to clear the tunnel; enable sound for the challenge soundtrack.</span></li>
           <li><span class="instruction-key">DODGE</span><span>Switch before the obstacle reaches the player.</span></li>
           <li><span class="instruction-key">SURVIVE</span><span>The tunnel gets faster the farther you travel.</span></li>
         </ul>`;
@@ -1858,7 +2044,7 @@
             <option value="expert"${difficulty === "expert" ? " selected" : ""}>EXPERT</option>
           </select>
         </div>
-        <div class="setting-row"><span>Sound effects</span>
+        <div class="setting-row"><span>Sound effects &amp; music</span>
           <button class="toggle-button" id="sound-setting" type="button" role="switch" aria-checked="${soundEnabled}">${soundEnabled ? "ON" : "OFF"}</button>
         </div>`;
       document.getElementById("difficulty-select").addEventListener("change", (event) => {
@@ -1888,6 +2074,45 @@
       if (AudioContextClass) audioContext = new AudioContextClass();
     }
     if (audioContext && audioContext.state === "suspended" && enabled) audioContext.resume();
+    syncUltimateMusic();
+  }
+
+  function playMusicNote(frequency, type, duration, volume) {
+    if (!audioContext) return;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const start = audioContext.currentTime;
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(.0001, start);
+    gain.gain.linearRampToValueAtTime(volume, start + .018);
+    gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration);
+  }
+
+  function syncUltimateMusic() {
+    const shouldPlay = soundEnabled && audioContext && activeLevel === 2
+      && currentPhase === 7 && state === "playing";
+    if (!shouldPlay) {
+      window.clearTimeout(ultimateMusicTimer);
+      ultimateMusicTimer = 0;
+      ultimateMusicStep = 0;
+      return;
+    }
+    if (ultimateMusicTimer) return;
+
+    const notes = [146.83, 220, 293.66, 369.99, 220, 329.63, 440, 369.99];
+    const step = ultimateMusicStep;
+    playMusicNote(notes[step], step % 2 === 0 ? "triangle" : "sine", .2, .018);
+    if (step % 4 === 0) playMusicNote(notes[step] / 2, "sine", .38, .025);
+    ultimateMusicStep = (step + 1) % notes.length;
+    ultimateMusicTimer = window.setTimeout(() => {
+      ultimateMusicTimer = 0;
+      syncUltimateMusic();
+    }, 190);
   }
 
   function playTone(frequency, duration, type, volume) {
@@ -1936,6 +2161,9 @@
     updateSpeed();
     score += dt * speed * 17;
     scoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
+    if (activeLevel === 2 && currentPhase === 7) {
+      ultimateScoreValue.textContent = String(Math.floor(score)).padStart(4, "0");
+    }
     velocityReadout.textContent = `${(1 + score / 2400).toFixed(2)} C`;
     updateHazardZone(dt);
     const zoneSequenceDue = activeLevel === 2 && obstaclesAvoided >= nextHazardZoneAt;
@@ -2003,6 +2231,8 @@
   tutorialContinue.addEventListener("click", beginRun);
   document.getElementById("continue-level-two").addEventListener("click", continueToLevelTwo);
   document.getElementById("replay-level-one").addEventListener("click", beginGame);
+  document.getElementById("ultimate-replay-button").addEventListener("click", beginLevelTwo);
+  document.getElementById("ultimate-title-button").addEventListener("click", returnToTitle);
   document.getElementById("retry-button").addEventListener("click", () => {
     if (activeLevel === 2) beginLevelTwo();
     else beginGame();
@@ -2020,7 +2250,7 @@
     if (event.key === "Escape") {
       if (!modalLayer.hidden) closeModal();
       else if (state === "playing" || state === "tutorial" || state === "completed" || state === "level2Intro") returnToTitle();
-      else if (state === "over") returnToTitle();
+      else if (state === "over" || state === "ultimateComplete") returnToTitle();
       return;
     }
     if (state !== "playing" && state !== "tutorial") return;
